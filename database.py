@@ -1,5 +1,6 @@
 import json
 import os
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -10,7 +11,6 @@ DB_PATH = os.getenv("SQLITE_DB_PATH", "quiz_platform.db")
 
 @contextmanager
 def get_connection():
-    """Yields a SQLite connection with Row factory and foreign keys enabled."""
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
@@ -24,12 +24,19 @@ def get_connection():
         conn.close()
 
 
-def init_db(seed_admin_hash: str) -> None:
-    """Create all normalized platform tables and seed default admin & sample quizzes."""
+def _generate_unique_slug(cursor: sqlite3.Cursor, length: int = 9) -> str:
+    alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+    while True:
+        slug = "".join(secrets.choice(alphabet) for _ in range(length))
+        row = cursor.execute("SELECT id FROM quizzes WHERE share_slug = ?", (slug,)).fetchone()
+        if not row:
+            return slug
+
+
+def init_db(seed_admin_hash: str, default_groq_key: str = "") -> None:
     with get_connection() as conn:
         cursor = conn.cursor()
 
-        # 1. Users Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -43,23 +50,37 @@ def init_db(seed_admin_hash: str) -> None:
                 role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user', 'admin')),
                 is_active INTEGER NOT NULL DEFAULT 1,
                 reset_token TEXT DEFAULT NULL,
+                theme_pref TEXT DEFAULT 'dark',
                 created_at TEXT NOT NULL
             );
             """
         )
 
-        # 2. Quizzes Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL,
+                description TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+            """
+        )
+
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS quizzes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                share_slug TEXT UNIQUE NOT NULL,
                 title TEXT NOT NULL,
                 description TEXT DEFAULT '',
                 category TEXT NOT NULL DEFAULT 'General Knowledge',
                 difficulty TEXT NOT NULL DEFAULT 'Medium' CHECK(difficulty IN ('Easy', 'Medium', 'Hard')),
                 time_limit_seconds INTEGER NOT NULL DEFAULT 300,
+                passing_percentage REAL NOT NULL DEFAULT 60.0,
+                visibility TEXT NOT NULL DEFAULT 'Public' CHECK(visibility IN ('Public', 'Private', 'Unlisted')),
+                is_published INTEGER NOT NULL DEFAULT 1,
                 is_featured INTEGER NOT NULL DEFAULT 0,
-                is_public INTEGER NOT NULL DEFAULT 1,
                 created_by INTEGER,
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
@@ -67,7 +88,6 @@ def init_db(seed_admin_hash: str) -> None:
             """
         )
 
-        # 3. Questions Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS questions (
@@ -82,7 +102,6 @@ def init_db(seed_admin_hash: str) -> None:
             """
         )
 
-        # 4. Quiz Attempts Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS quiz_attempts (
@@ -94,6 +113,8 @@ def init_db(seed_admin_hash: str) -> None:
                 correct_answers INTEGER NOT NULL,
                 incorrect_answers INTEGER NOT NULL,
                 score_percentage REAL NOT NULL,
+                passing_percentage REAL NOT NULL DEFAULT 60.0,
+                passed INTEGER NOT NULL DEFAULT 0,
                 points_earned INTEGER NOT NULL DEFAULT 0,
                 time_taken_seconds INTEGER NOT NULL DEFAULT 0,
                 time_limit_seconds INTEGER NOT NULL DEFAULT 0,
@@ -106,7 +127,6 @@ def init_db(seed_admin_hash: str) -> None:
             """
         )
 
-        # 5. User Scores & Leaderboard Summary Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS user_scores (
@@ -120,7 +140,6 @@ def init_db(seed_admin_hash: str) -> None:
             """
         )
 
-        # 6. Achievements Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS achievements (
@@ -136,7 +155,20 @@ def init_db(seed_admin_hash: str) -> None:
             """
         )
 
-        # 7. Platform Settings Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS groq_settings (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                api_key TEXT NOT NULL DEFAULT '',
+                model TEXT NOT NULL DEFAULT 'llama-3.3-70b-versatile',
+                temperature REAL NOT NULL DEFAULT 0.4,
+                max_tokens INTEGER NOT NULL DEFAULT 2048,
+                system_prompt TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            """
+        )
+
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS platform_settings (
@@ -146,33 +178,77 @@ def init_db(seed_admin_hash: str) -> None:
             """
         )
 
+        # Safe column migrations for existing DBs
+        for alter_sql in [
+            "ALTER TABLE users ADD COLUMN theme_pref TEXT DEFAULT 'dark'",
+            "ALTER TABLE quizzes ADD COLUMN passing_percentage REAL NOT NULL DEFAULT 60.0",
+            "ALTER TABLE quizzes ADD COLUMN visibility TEXT NOT NULL DEFAULT 'Public'",
+            "ALTER TABLE quizzes ADD COLUMN is_published INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE quiz_attempts ADD COLUMN passing_percentage REAL NOT NULL DEFAULT 60.0",
+            "ALTER TABLE quiz_attempts ADD COLUMN passed INTEGER NOT NULL DEFAULT 0",
+        ]:
+            try:
+                cursor.execute(alter_sql)
+            except sqlite3.OperationalError:
+                pass
+
         now = datetime.utcnow().isoformat()
 
-        # Default Settings
-        default_settings = {
+        for cat_name, cat_desc in [
+            ("Programming", "Software engineering, Python, algorithms, and systems"),
+            ("Artificial Intelligence", "LLMs, machine learning, neural networks, and data"),
+            ("Science & Tech", "Physics, chemistry, biology, and modern technology"),
+            ("General Knowledge", "History, geography, culture, and everyday facts"),
+        ]:
+            cursor.execute(
+                "INSERT OR IGNORE INTO categories (name, description, created_at) VALUES (?, ?, ?)",
+                (cat_name, cat_desc, now),
+            )
+
+        for k, v in {
             "default_time_limit": "300",
+            "default_passing_score": "60",
             "allow_public_registration": "1",
             "points_per_correct": "100",
             "speed_bonus_max": "50",
-        }
-        for k, v in default_settings.items():
+            "platform_name": "CoralQuiz AI",
+        }.items():
             cursor.execute(
                 "INSERT OR IGNORE INTO platform_settings (setting_key, setting_value) VALUES (?, ?)",
                 (k, v),
             )
 
-        # Seed Default Admin Account
+        env_or_default_key = os.getenv("GROQ_API_KEY") or default_groq_key
+        cursor.execute("SELECT id FROM groq_settings WHERE id = 1")
+        if not cursor.fetchone():
+            cursor.execute(
+                """
+                INSERT INTO groq_settings (id, api_key, model, temperature, max_tokens, system_prompt, updated_at)
+                VALUES (1, ?, 'llama-3.3-70b-versatile', 0.4, 2048, ?, ?)
+                """,
+                (
+                    env_or_default_key,
+                    "You are a concise, accurate quiz generator that outputs strict valid JSON with 4 multiple-choice options per question.",
+                    now,
+                ),
+            )
+        elif env_or_default_key:
+            cursor.execute(
+                "UPDATE groq_settings SET api_key = ? WHERE id = 1 AND (api_key IS NULL OR api_key = '')",
+                (env_or_default_key,),
+            )
+
         cursor.execute("SELECT id FROM users WHERE username = 'admin'")
         admin_row = cursor.fetchone()
         if not admin_row:
             cursor.execute(
                 """
-                INSERT INTO users (username, email, password_hash, full_name, bio, role, is_active, created_at)
-                VALUES (?, ?, ?, ?, ?, 'admin', 1, ?)
+                INSERT INTO users (username, email, password_hash, full_name, bio, role, is_active, theme_pref, created_at)
+                VALUES (?, ?, ?, ?, ?, 'admin', 1, 'dark', ?)
                 """,
                 (
                     "admin",
-                    "admin@aiquiz.local",
+                    "admin@quizplatform.local",
                     seed_admin_hash,
                     "Platform Administrator",
                     "System Administrator for AI Quiz Platform.",
@@ -187,16 +263,18 @@ def init_db(seed_admin_hash: str) -> None:
         else:
             admin_id = admin_row["id"]
 
-        # Seed Starter Featured Quizzes if DB has no quizzes yet
         cursor.execute("SELECT COUNT(*) AS cnt FROM quizzes")
         if cursor.fetchone()["cnt"] == 0:
             starter_quizzes = [
                 {
+                    "share_slug": "pyasync01",
                     "title": "Python Core & Async Mastery",
                     "description": "Test your understanding of Python internals, decorators, generators, and asyncio.",
                     "category": "Programming",
                     "difficulty": "Medium",
                     "time_limit": 240,
+                    "passing_percentage": 66.0,
+                    "visibility": "Public",
                     "is_featured": 1,
                     "questions": [
                         {
@@ -208,32 +286,35 @@ def init_db(seed_admin_hash: str) -> None:
                                 "Creates a new background OS thread",
                             ],
                             "answer": "Wraps a function to extend its behavior without modifying its source code",
-                            "explanation": "Decorators are higher-order functions that take a callable and return a wrapped callable.",
+                            "explanation": "Decorators wrap a callable and return a function with extended behavior.",
                         },
                         {
                             "question": "Which keyword pauses a coroutine until an awaitable completes?",
                             "options": ["yield", "await", "defer", "pause"],
                             "answer": "await",
-                            "explanation": "The 'await' expression suspends execution of the surrounding coroutine until the target resolves.",
+                            "explanation": "The 'await' keyword suspends execution of the coroutine until the awaitable finishes.",
                         },
                         {
-                            "question": "What is the time complexity of average-case key lookup in a Python dict?",
+                            "question": "What is the average-case lookup time complexity of a Python dict?",
                             "options": ["O(n)", "O(log n)", "O(1)", "O(n log n)"],
                             "answer": "O(1)",
-                            "explanation": "Python dictionaries use open-addressed hash tables providing O(1) amortized lookup.",
+                            "explanation": "Python dicts use hash tables providing O(1) average lookup time.",
                         },
                     ],
                 },
                 {
+                    "share_slug": "aillm2026",
                     "title": "Artificial Intelligence & LLMs",
-                    "description": "Explore transformers, attention mechanisms, tokenization, and inference optimization.",
+                    "description": "Explore transformers, attention mechanisms, prompting, and inference optimization.",
                     "category": "Artificial Intelligence",
                     "difficulty": "Hard",
                     "time_limit": 300,
+                    "passing_percentage": 66.0,
+                    "visibility": "Public",
                     "is_featured": 1,
                     "questions": [
                         {
-                            "question": "Which mechanism allows Transformers to weigh relationships across all tokens simultaneously?",
+                            "question": "Which mechanism allows Transformers to weigh relationships across tokens in parallel?",
                             "options": [
                                 "Self-Attention",
                                 "Max Pooling",
@@ -241,10 +322,10 @@ def init_db(seed_admin_hash: str) -> None:
                                 "K-Means Clustering",
                             ],
                             "answer": "Self-Attention",
-                            "explanation": "Self-attention computes query-key dot products across every pair of tokens in a sequence.",
+                            "explanation": "Self-attention computes token-to-token relevance scores across the sequence.",
                         },
                         {
-                            "question": "What does a lower 'temperature' parameter do during LLM text generation?",
+                            "question": "What does a lower 'temperature' do during LLM generation?",
                             "options": [
                                 "Makes outputs more deterministic and focused on high-probability tokens",
                                 "Increases GPU clock speed",
@@ -252,10 +333,10 @@ def init_db(seed_admin_hash: str) -> None:
                                 "Forces random token selection",
                             ],
                             "answer": "Makes outputs more deterministic and focused on high-probability tokens",
-                            "explanation": "Low temperature sharpens the softmax probability distribution toward top-ranked tokens.",
+                            "explanation": "Lower temperature sharpens token probability distributions.",
                         },
                         {
-                            "question": "What does RAG stand for in modern AI applications?",
+                            "question": "What does RAG stand for in AI applications?",
                             "options": [
                                 "Retrieval-Augmented Generation",
                                 "Recurrent Attention Graph",
@@ -263,35 +344,7 @@ def init_db(seed_admin_hash: str) -> None:
                                 "Rapid API Gateway",
                             ],
                             "answer": "Retrieval-Augmented Generation",
-                            "explanation": "RAG injects retrieved external knowledge into the LLM prompt context before generation.",
-                        },
-                    ],
-                },
-                {
-                    "title": "World Geography & Landmarks",
-                    "description": "A fast-paced tour across continents, capitals, mountain ranges, and oceans.",
-                    "category": "Geography",
-                    "difficulty": "Easy",
-                    "time_limit": 180,
-                    "is_featured": 1,
-                    "questions": [
-                        {
-                            "question": "Which river carries the largest volume of water in the world?",
-                            "options": ["Amazon River", "Nile River", "Yangtze River", "Danube River"],
-                            "answer": "Amazon River",
-                            "explanation": "The Amazon discharges roughly 209,000 cubic meters of water per second—more than the next seven largest rivers combined.",
-                        },
-                        {
-                            "question": "What is the capital city of Japan?",
-                            "options": ["Tokyo", "Kyoto", "Osaka", "Sapporo"],
-                            "answer": "Tokyo",
-                            "explanation": "Tokyo has served as Japan's capital since 1868.",
-                        },
-                        {
-                            "question": "Which desert is the largest hot desert on Earth?",
-                            "options": ["Sahara Desert", "Gobi Desert", "Mojave Desert", "Atacama Desert"],
-                            "answer": "Sahara Desert",
-                            "explanation": "Spanning 9.2 million square kilometers across North Africa, the Sahara is the largest hot desert.",
+                            "explanation": "RAG retrieves relevant context documents and grounds model responses.",
                         },
                     ],
                 },
@@ -300,15 +353,22 @@ def init_db(seed_admin_hash: str) -> None:
             for qz in starter_quizzes:
                 cursor.execute(
                     """
-                    INSERT INTO quizzes (title, description, category, difficulty, time_limit_seconds, is_featured, is_public, created_by, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+                    INSERT INTO quizzes (
+                        share_slug, title, description, category, difficulty,
+                        time_limit_seconds, passing_percentage, visibility,
+                        is_published, is_featured, created_by, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
                     """,
                     (
+                        qz["share_slug"],
                         qz["title"],
                         qz["description"],
                         qz["category"],
                         qz["difficulty"],
                         qz["time_limit"],
+                        qz["passing_percentage"],
+                        qz["visibility"],
                         qz["is_featured"],
                         admin_id,
                         now,
@@ -331,7 +391,92 @@ def init_db(seed_admin_hash: str) -> None:
                     )
 
 
-# -------------------- USER QUERIES --------------------
+# -------------------- GROQ SETTINGS --------------------
+
+def get_groq_settings() -> dict[str, Any]:
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM groq_settings WHERE id = 1").fetchone()
+        if row:
+            return dict(row)
+        return {
+            "id": 1,
+            "api_key": os.getenv("GROQ_API_KEY", ""),
+            "model": "llama-3.3-70b-versatile",
+            "temperature": 0.4,
+            "max_tokens": 2048,
+            "system_prompt": "You are a concise, accurate quiz generator that outputs strict valid JSON.",
+            "updated_at": datetime.utcnow().isoformat(),
+        }
+
+
+def save_groq_settings(
+    api_key: str,
+    model: str,
+    temperature: float,
+    max_tokens: int,
+    system_prompt: str,
+) -> None:
+    now = datetime.utcnow().isoformat()
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO groq_settings (id, api_key, model, temperature, max_tokens, system_prompt, updated_at)
+            VALUES (1, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                api_key = excluded.api_key,
+                model = excluded.model,
+                temperature = excluded.temperature,
+                max_tokens = excluded.max_tokens,
+                system_prompt = excluded.system_prompt,
+                updated_at = excluded.updated_at
+            """,
+            (api_key.strip(), model.strip(), float(temperature), int(max_tokens), system_prompt.strip(), now),
+        )
+
+
+# -------------------- CATEGORIES --------------------
+
+def get_categories_detailed() -> list[dict[str, Any]]:
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT c.*, COUNT(q.id) AS quiz_count
+            FROM categories c
+            LEFT JOIN quizzes q ON q.category = c.name
+            GROUP BY c.id
+            ORDER BY c.name ASC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_category_names() -> list[str]:
+    with get_connection() as conn:
+        rows = conn.execute("SELECT name FROM categories ORDER BY name ASC").fetchall()
+        return [r["name"] for r in rows]
+
+
+def add_category(name: str, description: str = "") -> tuple[bool, str]:
+    clean = name.strip()
+    if not clean:
+        return False, "Category name cannot be empty."
+    try:
+        with get_connection() as conn:
+            conn.execute(
+                "INSERT INTO categories (name, description, created_at) VALUES (?, ?, ?)",
+                (clean, description.strip(), datetime.utcnow().isoformat()),
+            )
+        return True, f"Category '{clean}' created."
+    except sqlite3.IntegrityError:
+        return False, f"Category '{clean}' already exists."
+
+
+def delete_category(cat_id: int) -> None:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM categories WHERE id = ?", (cat_id,))
+
+
+# -------------------- USERS --------------------
 
 def create_user(username: str, email: str, password_hash: str, full_name: str = "") -> tuple[bool, str]:
     now = datetime.utcnow().isoformat()
@@ -340,8 +485,8 @@ def create_user(username: str, email: str, password_hash: str, full_name: str = 
             cursor = conn.cursor()
             cursor.execute(
                 """
-                INSERT INTO users (username, email, password_hash, full_name, role, is_active, created_at)
-                VALUES (?, ?, ?, ?, 'user', 1, ?)
+                INSERT INTO users (username, email, password_hash, full_name, role, is_active, theme_pref, created_at)
+                VALUES (?, ?, ?, ?, 'user', 1, 'dark', ?)
                 """,
                 (username.strip(), email.strip().lower(), password_hash, full_name.strip(), now),
             )
@@ -390,6 +535,12 @@ def update_user_profile(user_id: int, full_name: str, email: str, bio: str, avat
         return True, "Profile updated successfully."
     except sqlite3.IntegrityError:
         return False, "That email is already in use by another account."
+
+
+def update_user_theme(user_id: int, theme_pref: str) -> None:
+    if theme_pref in ("dark", "light"):
+        with get_connection() as conn:
+            conn.execute("UPDATE users SET theme_pref = ? WHERE id = ?", (theme_pref, user_id))
 
 
 def set_reset_token(email: str, token: str) -> bool:
@@ -442,7 +593,7 @@ def admin_delete_user(user_id: int) -> None:
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
 
-# -------------------- QUIZ & QUESTION QUERIES --------------------
+# -------------------- QUIZZES & QUESTIONS --------------------
 
 def save_quiz_to_db(
     title: str,
@@ -452,25 +603,36 @@ def save_quiz_to_db(
     time_limit_seconds: int,
     questions: list[dict[str, Any]],
     created_by: Optional[int] = None,
+    passing_percentage: float = 60.0,
+    visibility: str = "Public",
+    is_published: int = 1,
     is_featured: int = 0,
-    is_public: int = 1,
-) -> int:
+) -> tuple[int, str]:
     now = datetime.utcnow().isoformat()
     with get_connection() as conn:
         cur = conn.cursor()
+        cur.execute("INSERT OR IGNORE INTO categories (name, description, created_at) VALUES (?, '', ?)", (category.strip() or "General Knowledge", now))
+        slug = _generate_unique_slug(cur)
         cur.execute(
             """
-            INSERT INTO quizzes (title, description, category, difficulty, time_limit_seconds, is_featured, is_public, created_by, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO quizzes (
+                share_slug, title, description, category, difficulty,
+                time_limit_seconds, passing_percentage, visibility,
+                is_published, is_featured, created_by, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
+                slug,
                 title.strip(),
                 description.strip(),
-                category.strip() or "General",
+                category.strip() or "General Knowledge",
                 difficulty,
                 int(time_limit_seconds),
+                float(passing_percentage),
+                visibility if visibility in ("Public", "Private", "Unlisted") else "Public",
+                int(is_published),
                 int(is_featured),
-                int(is_public),
                 created_by,
                 now,
             ),
@@ -490,20 +652,23 @@ def save_quiz_to_db(
                     q.get("explanation", ""),
                 ),
             )
-        return quiz_id
+        return quiz_id, slug
 
 
 def get_quizzes(
     search: str = "",
     category: str = "All",
     difficulty: str = "All",
-    featured_only: bool = False,
+    creator_id: Optional[int] = None,
     include_private: bool = False,
+    include_unpublished: bool = False,
+    public_catalog_only: bool = True,
 ) -> list[dict[str, Any]]:
     query = """
         SELECT q.*,
                COUNT(DISTINCT qs.id) AS question_count,
                COUNT(DISTINCT qa.id) AS attempt_count,
+               COALESCE(AVG(qa.score_percentage), 0.0) AS avg_quiz_score,
                COALESCE(u.username, 'System') AS creator_name
         FROM quizzes q
         LEFT JOIN questions qs ON q.id = qs.quiz_id
@@ -512,10 +677,15 @@ def get_quizzes(
         WHERE 1=1
     """
     params: list[Any] = []
-    if not include_private:
-        query += " AND q.is_public = 1"
-    if featured_only:
-        query += " AND q.is_featured = 1"
+    if not include_unpublished:
+        query += " AND q.is_published = 1"
+    if public_catalog_only and not include_private:
+        query += " AND q.visibility = 'Public'"
+    elif not include_private:
+        query += " AND q.visibility IN ('Public', 'Unlisted')"
+    if creator_id is not None:
+        query += " AND q.created_by = ?"
+        params.append(creator_id)
     if search.strip():
         query += " AND (LOWER(q.title) LIKE ? OR LOWER(q.description) LIKE ? OR LOWER(q.category) LIKE ?)"
         like = f"%{search.strip().lower()}%"
@@ -533,46 +703,86 @@ def get_quizzes(
         return [dict(r) for r in rows]
 
 
-def get_quiz_with_questions(quiz_id: int) -> Optional[dict[str, Any]]:
+def get_quiz_with_questions_by_id(quiz_id: int) -> Optional[dict[str, Any]]:
     with get_connection() as conn:
-        quiz_row = conn.execute("SELECT * FROM quizzes WHERE id = ?", (quiz_id,)).fetchone()
-        if not quiz_row:
+        row = conn.execute("SELECT * FROM quizzes WHERE id = ?", (quiz_id,)).fetchone()
+        if not row:
             return None
-        quiz = dict(quiz_row)
+        quiz = dict(row)
         q_rows = conn.execute("SELECT * FROM questions WHERE quiz_id = ? ORDER BY id ASC", (quiz_id,)).fetchall()
-        questions = []
-        for r in q_rows:
-            questions.append(
-                {
-                    "id": r["id"],
-                    "question": r["question_text"],
-                    "options": json.loads(r["options_json"]),
-                    "answer": r["correct_answer"],
-                    "explanation": r["explanation"],
-                }
-            )
-        quiz["questions"] = questions
+        quiz["questions"] = [
+            {
+                "id": r["id"],
+                "question": r["question_text"],
+                "options": json.loads(r["options_json"]),
+                "answer": r["correct_answer"],
+                "explanation": r["explanation"],
+            }
+            for r in q_rows
+        ]
         return quiz
 
 
-def update_quiz_metadata(
+def get_quiz_with_questions_by_slug(slug: str) -> Optional[dict[str, Any]]:
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM quizzes WHERE share_slug = ?", (slug.strip(),)).fetchone()
+        if not row:
+            return None
+        return get_quiz_with_questions_by_id(row["id"])
+
+
+def update_quiz_full(
     quiz_id: int,
     title: str,
+    description: str,
     category: str,
     difficulty: str,
     time_limit_seconds: int,
+    passing_percentage: float,
+    visibility: str,
+    is_published: int,
     is_featured: int,
-    is_public: int,
+    questions: Optional[list[dict[str, Any]]] = None,
 ) -> None:
     with get_connection() as conn:
-        conn.execute(
+        cur = conn.cursor()
+        cur.execute(
             """
             UPDATE quizzes
-            SET title = ?, category = ?, difficulty = ?, time_limit_seconds = ?, is_featured = ?, is_public = ?
+            SET title = ?, description = ?, category = ?, difficulty = ?,
+                time_limit_seconds = ?, passing_percentage = ?, visibility = ?,
+                is_published = ?, is_featured = ?
             WHERE id = ?
             """,
-            (title.strip(), category.strip(), difficulty, int(time_limit_seconds), int(is_featured), int(is_public), quiz_id),
+            (
+                title.strip(),
+                description.strip(),
+                category.strip(),
+                difficulty,
+                int(time_limit_seconds),
+                float(passing_percentage),
+                visibility,
+                int(is_published),
+                int(is_featured),
+                quiz_id,
+            ),
         )
+        if questions is not None:
+            cur.execute("DELETE FROM questions WHERE quiz_id = ?", (quiz_id,))
+            for q in questions:
+                cur.execute(
+                    """
+                    INSERT INTO questions (quiz_id, question_text, options_json, correct_answer, explanation)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        quiz_id,
+                        q["question"].strip(),
+                        json.dumps([str(o).strip() for o in q["options"]]),
+                        q["answer"].strip(),
+                        q.get("explanation", "").strip(),
+                    ),
+                )
 
 
 def delete_quiz(quiz_id: int) -> None:
@@ -580,13 +790,7 @@ def delete_quiz(quiz_id: int) -> None:
         conn.execute("DELETE FROM quizzes WHERE id = ?", (quiz_id,))
 
 
-def get_distinct_categories() -> list[str]:
-    with get_connection() as conn:
-        rows = conn.execute("SELECT DISTINCT category FROM quizzes ORDER BY category ASC").fetchall()
-        return [r["category"] for r in rows if r["category"]]
-
-
-# -------------------- ATTEMPTS, SCORES, LEADERBOARD & BADGES --------------------
+# -------------------- ATTEMPTS, LEADERBOARD & BADGES --------------------
 
 def record_quiz_attempt(
     user_id: int,
@@ -596,13 +800,14 @@ def record_quiz_attempt(
     correct_answers: int,
     incorrect_answers: int,
     score_percentage: float,
+    passing_percentage: float,
+    passed: bool,
     points_earned: int,
     time_taken_seconds: int,
     time_limit_seconds: int,
     timed_out: bool,
     answers_snapshot: list[dict[str, Any]],
 ) -> tuple[int, list[str]]:
-    """Save attempt, recalculate user_scores, and unlock eligible achievement badges."""
     now = datetime.utcnow().isoformat()
     unlocked_badges: list[str] = []
 
@@ -612,10 +817,11 @@ def record_quiz_attempt(
             """
             INSERT INTO quiz_attempts (
                 user_id, quiz_id, quiz_title, total_questions, correct_answers,
-                incorrect_answers, score_percentage, points_earned, time_taken_seconds,
-                time_limit_seconds, timed_out, answers_snapshot_json, completed_at
+                incorrect_answers, score_percentage, passing_percentage, passed,
+                points_earned, time_taken_seconds, time_limit_seconds,
+                timed_out, answers_snapshot_json, completed_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user_id,
@@ -625,6 +831,8 @@ def record_quiz_attempt(
                 correct_answers,
                 incorrect_answers,
                 round(score_percentage, 2),
+                round(passing_percentage, 2),
+                1 if passed else 0,
                 points_earned,
                 time_taken_seconds,
                 time_limit_seconds,
@@ -635,7 +843,6 @@ def record_quiz_attempt(
         )
         attempt_id = cur.lastrowid
 
-        # Recalculate aggregate user score
         agg = cur.execute(
             """
             SELECT COUNT(*) AS completed,
@@ -647,10 +854,6 @@ def record_quiz_attempt(
             (user_id,),
         ).fetchone()
 
-        completed = agg["completed"]
-        total_pts = agg["total_pts"]
-        avg_pct = round(agg["avg_pct"], 2)
-
         cur.execute(
             """
             INSERT INTO user_scores (user_id, total_points, quizzes_completed, average_score, last_updated)
@@ -661,23 +864,22 @@ def record_quiz_attempt(
                 average_score = excluded.average_score,
                 last_updated = excluded.last_updated
             """,
-            (user_id, total_pts, completed, avg_pct, now),
+            (user_id, agg["total_pts"], agg["completed"], round(agg["avg_pct"], 2), now),
         )
 
-        # Evaluate Badges
         candidate_badges = []
-        if completed >= 1:
-            candidate_badges.append(("FIRST_STEP", "First Steps", "Completed your very first quiz on the platform."))
+        if agg["completed"] >= 1:
+            candidate_badges.append(("FIRST_STEP", "First Steps", "Completed your first quiz attempt."))
+        if passed:
+            candidate_badges.append(("PASS_MASTER", "Pass Master", "Passed a quiz meeting its target score."))
         if score_percentage == 100.0 and total_questions >= 3:
-            candidate_badges.append(("PERFECTIONIST", "Perfectionist", "Scored 100% on a quiz with at least 3 questions."))
-        if completed >= 5:
+            candidate_badges.append(("PERFECTIONIST", "Perfectionist", "Scored 100% on a quiz with 3+ questions."))
+        if agg["completed"] >= 5:
             candidate_badges.append(("QUIZ_EXPLORER", "Quiz Explorer", "Completed 5 or more quizzes."))
-        if completed >= 10:
-            candidate_badges.append(("KNOWLEDGE_TITAN", "Knowledge Titan", "Completed 10 or more quizzes."))
-        if not timed_out and time_limit_seconds > 0 and time_taken_seconds <= (time_limit_seconds * 0.4) and score_percentage >= 80:
-            candidate_badges.append(("SPEED_DEMON", "Speed Demon", "Finished with 80%+ score in under 40% of the time limit."))
-        if total_pts >= 2000:
-            candidate_badges.append(("POINT_MASTER", "Point Master", "Accumulated 2,000+ career leaderboard points."))
+        if not timed_out and time_limit_seconds > 0 and time_taken_seconds <= int(time_limit_seconds * 0.4) and score_percentage >= 80:
+            candidate_badges.append(("SPEED_DEMON", "Speed Demon", "Scored 80%+ in under 40% of the timer."))
+        if agg["total_pts"] >= 1500:
+            candidate_badges.append(("POINT_MASTER", "Point Master", "Earned 1,500+ total points."))
 
         for code, title, desc in candidate_badges:
             cur.execute(
@@ -696,37 +898,29 @@ def record_quiz_attempt(
 def get_user_attempts(user_id: int) -> list[dict[str, Any]]:
     with get_connection() as conn:
         rows = conn.execute(
-            """
-            SELECT * FROM quiz_attempts
-            WHERE user_id = ?
-            ORDER BY completed_at DESC
-            """,
+            "SELECT * FROM quiz_attempts WHERE user_id = ? ORDER BY completed_at DESC",
             (user_id,),
         ).fetchall()
-        results = []
+        out = []
         for r in rows:
             d = dict(r)
             d["answers_snapshot"] = json.loads(d["answers_snapshot_json"])
-            results.append(d)
-        return results
+            out.append(d)
+        return out
 
 
 def get_user_achievements(user_id: int) -> list[dict[str, Any]]:
     with get_connection() as conn:
-        rows = conn.execute(
-            "SELECT * FROM achievements WHERE user_id = ? ORDER BY awarded_at DESC",
-            (user_id,),
-        ).fetchall()
+        rows = conn.execute("SELECT * FROM achievements WHERE user_id = ? ORDER BY awarded_at DESC", (user_id,)).fetchall()
         return [dict(r) for r in rows]
 
 
-def get_leaderboard(period: str = "All-Time", limit: int = 25) -> list[dict[str, Any]]:
-    """Return leaderboard filtered by 'Weekly', 'Monthly', or 'All-Time'."""
+def get_leaderboard(period: str = "All-Time", limit: int = 50) -> list[dict[str, Any]]:
     with get_connection() as conn:
         if period == "All-Time":
             rows = conn.execute(
                 """
-                SELECT u.id AS user_id, u.username, u.full_name, u.avatar_url,
+                SELECT u.id AS user_id, u.username, u.full_name,
                        s.total_points, s.quizzes_completed, s.average_score,
                        (SELECT COUNT(*) FROM achievements a WHERE a.user_id = u.id) AS badge_count
                 FROM user_scores s
@@ -742,7 +936,7 @@ def get_leaderboard(period: str = "All-Time", limit: int = 25) -> list[dict[str,
             cutoff = (datetime.utcnow() - timedelta(days=days)).isoformat()
             rows = conn.execute(
                 """
-                SELECT u.id AS user_id, u.username, u.full_name, u.avatar_url,
+                SELECT u.id AS user_id, u.username, u.full_name,
                        COALESCE(SUM(qa.points_earned), 0) AS total_points,
                        COUNT(qa.id) AS quizzes_completed,
                        ROUND(COALESCE(AVG(qa.score_percentage), 0.0), 2) AS average_score,
@@ -758,8 +952,6 @@ def get_leaderboard(period: str = "All-Time", limit: int = 25) -> list[dict[str,
             ).fetchall()
         return [dict(r) for r in rows]
 
-
-# -------------------- PLATFORM STATS & SETTINGS --------------------
 
 def get_platform_stats() -> dict[str, Any]:
     with get_connection() as conn:
@@ -777,7 +969,7 @@ def get_platform_stats() -> dict[str, Any]:
         }
 
 
-def get_all_attempts_admin(limit: int = 100) -> list[dict[str, Any]]:
+def get_all_attempts_admin(limit: int = 200) -> list[dict[str, Any]]:
     with get_connection() as conn:
         rows = conn.execute(
             """

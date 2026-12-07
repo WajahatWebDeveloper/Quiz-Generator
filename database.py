@@ -160,7 +160,7 @@ def init_db(seed_admin_hash: str, default_groq_key: str = "") -> None:
             CREATE TABLE IF NOT EXISTS groq_settings (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 api_key TEXT NOT NULL DEFAULT '',
-                model TEXT NOT NULL DEFAULT 'llama-3.3-70b-versatile',
+                model TEXT NOT NULL DEFAULT 'openai/gpt-oss-20b',
                 temperature REAL NOT NULL DEFAULT 0.4,
                 max_tokens INTEGER NOT NULL DEFAULT 2048,
                 system_prompt TEXT NOT NULL,
@@ -181,6 +181,7 @@ def init_db(seed_admin_hash: str, default_groq_key: str = "") -> None:
         # Safe column migrations for existing DBs
         for alter_sql in [
             "ALTER TABLE users ADD COLUMN theme_pref TEXT DEFAULT 'dark'",
+            "ALTER TABLE quizzes ADD COLUMN share_slug TEXT",
             "ALTER TABLE quizzes ADD COLUMN passing_percentage REAL NOT NULL DEFAULT 60.0",
             "ALTER TABLE quizzes ADD COLUMN visibility TEXT NOT NULL DEFAULT 'Public'",
             "ALTER TABLE quizzes ADD COLUMN is_published INTEGER NOT NULL DEFAULT 1",
@@ -191,6 +192,14 @@ def init_db(seed_admin_hash: str, default_groq_key: str = "") -> None:
                 cursor.execute(alter_sql)
             except sqlite3.OperationalError:
                 pass
+
+        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_quizzes_share_slug ON quizzes(share_slug)")
+        rows_missing_slug = cursor.execute(
+            "SELECT id FROM quizzes WHERE share_slug IS NULL OR TRIM(share_slug) = ''"
+        ).fetchall()
+        for r in rows_missing_slug:
+            new_slug = _generate_unique_slug(cursor)
+            cursor.execute("UPDATE quizzes SET share_slug = ? WHERE id = ?", (new_slug, r["id"]))
 
         now = datetime.utcnow().isoformat()
 
@@ -224,7 +233,7 @@ def init_db(seed_admin_hash: str, default_groq_key: str = "") -> None:
             cursor.execute(
                 """
                 INSERT INTO groq_settings (id, api_key, model, temperature, max_tokens, system_prompt, updated_at)
-                VALUES (1, ?, 'llama-3.3-70b-versatile', 0.4, 2048, ?, ?)
+                VALUES (1, ?, 'openai/gpt-oss-20b', 0.4, 2048, ?, ?)
                 """,
                 (
                     env_or_default_key,
@@ -401,7 +410,7 @@ def get_groq_settings() -> dict[str, Any]:
         return {
             "id": 1,
             "api_key": os.getenv("GROQ_API_KEY", ""),
-            "model": "llama-3.3-70b-versatile",
+            "model": "openai/gpt-oss-20b",
             "temperature": 0.4,
             "max_tokens": 2048,
             "system_prompt": "You are a concise, accurate quiz generator that outputs strict valid JSON.",
@@ -611,7 +620,10 @@ def save_quiz_to_db(
     now = datetime.utcnow().isoformat()
     with get_connection() as conn:
         cur = conn.cursor()
-        cur.execute("INSERT OR IGNORE INTO categories (name, description, created_at) VALUES (?, '', ?)", (category.strip() or "General Knowledge", now))
+        cur.execute(
+            "INSERT OR IGNORE INTO categories (name, description, created_at) VALUES (?, '', ?)",
+            (category.strip() or "General Knowledge", now),
+        )
         slug = _generate_unique_slug(cur)
         cur.execute(
             """

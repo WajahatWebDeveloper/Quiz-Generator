@@ -80,17 +80,15 @@ with st.sidebar:
         st.session_state["nav_page"] = selected_nav
         st.rerun()
 
-st.divider()
+    st.divider()
     st.markdown("#### ⚡ Groq AI Settings")
     default_groq = os.getenv("GROQ_API_KEY", "")
     if not default_groq and "GROQ_API_KEY" in st.secrets:
         default_groq = st.secrets["GROQ_API_KEY"]
-    if not default_groq:
-        default_groq = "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"
 
     groq_api_key = st.text_input(
         "Groq API Key",
-        value=st.session_state.get("groq_api_key") or default_groq,
+        value=st.session_state.get("groq_api_key", default_groq),
         type="password",
         help="Free API key from console.groq.com",
     )

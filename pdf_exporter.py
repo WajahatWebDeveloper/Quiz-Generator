@@ -61,7 +61,6 @@ def generate_quiz_sheet_pdf(
     questions: list[dict[str, Any]],
     include_answers: bool = True,
 ) -> bytes:
-    """Generate a printable PDF of quiz questions (with optional answer key)."""
     buf = BytesIO()
     doc = SimpleDocTemplate(
         buf,
@@ -75,7 +74,7 @@ def generate_quiz_sheet_pdf(
     story = []
 
     story.append(Paragraph(escape(quiz_title), title_style))
-    meta = f"Category: {escape(category)}  |  Difficulty: {escape(difficulty)}  |  Questions: {len(questions)}  |  Generated: {datetime.utcnow().strftime('%Y-%m-%d')}"
+    meta = f"Category: {escape(category)}  |  Difficulty: {escape(difficulty)}  |  Questions: {len(questions)}  |  Date: {datetime.utcnow().strftime('%Y-%m-%d')}"
     story.append(Paragraph(meta, subtitle_style))
 
     letters = ["A", "B", "C", "D"]
@@ -96,7 +95,6 @@ def generate_quiz_sheet_pdf(
 
 
 def generate_attempt_report_pdf(attempt: dict[str, Any], username: str) -> bytes:
-    """Generate a formal performance report PDF for a completed quiz attempt."""
     buf = BytesIO()
     doc = SimpleDocTemplate(
         buf,
@@ -109,39 +107,40 @@ def generate_attempt_report_pdf(attempt: dict[str, Any], username: str) -> bytes
     title_style, subtitle_style, q_style, opt_style, ans_style = _build_styles()
     story = []
 
-    story.append(Paragraph("AI Quiz Platform — Performance Report", title_style))
+    story.append(Paragraph("CoralQuiz AI — Official Attempt Report", title_style))
     story.append(
         Paragraph(
-            f"Quiz: <b>{escape(attempt['quiz_title'])}</b>  |  Candidate: <b>{escape(username)}</b>  |  Completed: {escape(attempt['completed_at'][:19].replace('T', ' '))} UTC",
+            f"Quiz: <b>{escape(attempt['quiz_title'])}</b>  |  User: <b>{escape(username)}</b>  |  Date: {escape(attempt['completed_at'][:19].replace('T', ' '))} UTC",
             subtitle_style,
         )
     )
 
     mins, secs = divmod(int(attempt.get("time_taken_seconds", 0)), 60)
+    status_str = "PASSED" if attempt.get("passed") else "FAILED"
     summary_data = [
-        ["Score Percentage", "Correct / Total", "Incorrect", "Points Earned", "Time Taken"],
+        ["Score", "Status", "Correct / Total", "Points", "Time Taken"],
         [
             f"{attempt['score_percentage']:.1f}%",
+            status_str,
             f"{attempt['correct_answers']} / {attempt['total_questions']}",
-            str(attempt["incorrect_answers"]),
-            f"+{attempt.get('points_earned', 0)} pts",
+            f"+{attempt.get('points_earned', 0)}",
             f"{mins}m {secs}s",
         ],
     ]
-    table = Table(summary_data, colWidths=[1.35 * inch, 1.35 * inch, 1.1 * inch, 1.35 * inch, 1.35 * inch])
+    table = Table(summary_data, colWidths=[1.35 * inch, 1.2 * inch, 1.45 * inch, 1.25 * inch, 1.45 * inch])
     table.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#312E81")),
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#4F46E5")),
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("ALIGN", (0, 0), (-1, -1), "CENTER"),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
                 ("FONTSIZE", (0, 0), (-1, 0), 9.5),
                 ("BOTTOMPADDING", (0, 0), (-1, 0), 8),
                 ("TOPPADDING", (0, 0), (-1, 0), 8),
-                ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#F1F5F9")),
+                ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#F8FAFC")),
                 ("FONTNAME", (0, 1), (-1, 1), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 1), (-1, 1), 11),
+                ("FONTSIZE", (0, 1), (-1, 1), 10.5),
                 ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
             ]
         )
@@ -149,10 +148,9 @@ def generate_attempt_report_pdf(attempt: dict[str, Any], username: str) -> bytes
     story.append(table)
     story.append(Spacer(1, 16))
 
-    snapshot = attempt.get("answers_snapshot", [])
-    for idx, item in enumerate(snapshot, start=1):
-        status = "CORRECT" if item.get("is_correct") else "INCORRECT"
-        story.append(Paragraph(f"<b>Q{idx}.</b> {escape(item['question'])} <i>[{status}]</i>", q_style))
+    for idx, item in enumerate(attempt.get("answers_snapshot", []), start=1):
+        verdict = "CORRECT" if item.get("is_correct") else "INCORRECT"
+        story.append(Paragraph(f"<b>Q{idx}.</b> {escape(item['question'])} <i>[{verdict}]</i>", q_style))
         story.append(Paragraph(f"Your Answer: {escape(str(item.get('selected_answer', '')))}", opt_style))
         story.append(
             Paragraph(

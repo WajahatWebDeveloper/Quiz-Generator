@@ -18,17 +18,17 @@ load_dotenv()
 DEFAULT_GROQ_KEY = os.getenv("GROQ_API_KEY", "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")
 
 st.set_page_config(
-    page_title="CoralQuiz AI — Quiz Management Platform",
-    page_icon="🧠",
+    page_title="Clarvo Quiz — AI Quiz Management Platform",
+    page_icon="◎",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 db.init_db(seed_admin_hash=auth.hash_password("Admin@123"), default_groq_key=DEFAULT_GROQ_KEY)
+ui.inject_clarvo_dark_theme()
 
 st.session_state.setdefault("authenticated", False)
 st.session_state.setdefault("current_user", None)
-st.session_state.setdefault("theme_mode", "dark")
 st.session_state.setdefault("user_section", "Overview")
 st.session_state.setdefault("admin_section", "Overview")
 st.session_state.setdefault("active_quiz", None)
@@ -44,8 +44,6 @@ if query_slug and not st.session_state.get("active_quiz"):
     st.session_state["pending_quiz_slug"] = str(query_slug).strip()
 
 user = auth.current_user()
-active_theme = user["theme_pref"] if user else st.session_state.get("theme_mode", "dark")
-ui.inject_coralo_theme(active_theme)
 
 
 def launch_quiz(quiz_payload: dict) -> None:
@@ -57,29 +55,13 @@ def launch_quiz(quiz_payload: dict) -> None:
     st.rerun()
 
 
-def render_theme_switcher() -> None:
-    choice = st.radio(
-        "Appearance",
-        options=["dark", "light"],
-        format_func=lambda x: "🌙 Dark Mode" if x == "dark" else "☀️ Light Mode",
-        index=0 if active_theme == "dark" else 1,
-        horizontal=True,
-    )
-    if choice != active_theme:
-        st.session_state["theme_mode"] = choice
-        if user:
-            db.update_user_theme(user["id"], choice)
-            auth.refresh_current_user()
-        st.rerun()
-
-
 # ==================== SHARED QUIZ LANDING + LOGIN GATE ====================
 def render_shared_quiz_gate(slug: str) -> None:
     quiz = db.get_quiz_with_questions_by_slug(slug)
     st.markdown(
         """
-        <div class="coralo-hero">
-            <div class="coralo-pill">SHARED QUIZ LINK</div>
+        <div class="clarvo-header-banner">
+            <div class="clarvo-tag">SHARED QUIZ LINK</div>
             <h2 style="margin:0;">Direct Quiz Access</h2>
         </div>
         """,
@@ -119,14 +101,14 @@ def render_shared_quiz_gate(slug: str) -> None:
 
 # ==================== AUTHENTICATION SCREEN (UNAUTHENTICATED ENTRY) ====================
 def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
-    platform_name = db.get_setting("platform_name", "CoralQuiz AI")
+    platform_name = db.get_setting("platform_name", "Clarvo Quiz")
     st.markdown(
         f"""
-        <div class="coralo-hero">
-            <div class="coralo-pill">AUTHENTICATION REQUIRED</div>
+        <div class="clarvo-header-banner">
+            <div class="clarvo-tag">AUTHENTICATION REQUIRED &bull; DARK WORKSPACE</div>
             <h1 style="margin:0 0 0.4rem 0;">{platform_name}</h1>
-            <p style="margin:0;opacity:0.85;">
-                Sign in or create an account to access your personalized quiz dashboard, take timed AI quizzes,
+            <p style="margin:0;color:#CBD5E1;">
+                Sign in or create an account to access your personalized quiz workspace, take timed AI quizzes,
                 track score history, and compete on the leaderboard.
             </p>
         </div>
@@ -204,10 +186,10 @@ def render_active_quiz_runner() -> None:
     quiz = st.session_state["active_quiz"]
     st.markdown(
         f"""
-        <div class="coralo-hero">
-            <div class="coralo-pill">{quiz['category'].upper()} &bull; {quiz['difficulty'].upper()}</div>
+        <div class="clarvo-header-banner">
+            <div class="clarvo-tag">{quiz['category'].upper()} &bull; {quiz['difficulty'].upper()}</div>
             <h2 style="margin:0 0 0.3rem 0;">{quiz['title']}</h2>
-            <p style="margin:0;opacity:0.85;">{quiz.get('description', '')}</p>
+            <p style="margin:0;color:#CBD5E1;">{quiz.get('description', '')}</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -354,12 +336,12 @@ def _render_quiz_cards(quizzes: list[dict], key_ns: str) -> None:
             share_url = ui.build_share_url(qz["share_slug"])
             st.markdown(
                 f"""
-                <div class="coralo-card">
-                    <div class="coralo-pill">{qz['category']} &bull; {qz['visibility']}</div>
-                    <h4 style="margin:0.2rem 0;">{qz['title']}</h4>
-                    <p style="font-size:0.88rem;opacity:0.82;margin:0 0 0.6rem 0;">{qz.get('description') or 'Timed interactive quiz.'}</p>
+                <div class="clarvo-card">
+                    <div class="clarvo-tag">{qz['category']} &bull; {qz['visibility']}</div>
+                    <h4 style="margin:0.2rem 0;color:#F8FAFC;">{qz['title']}</h4>
+                    <p style="font-size:0.88rem;color:#94A3B8;margin:0 0 0.65rem 0;">{qz.get('description') or 'Timed interactive quiz.'}</p>
                     {ui.difficulty_badge(qz['difficulty'])}
-                    <span style="font-size:0.8rem;opacity:0.8;margin-left:8px;">
+                    <span style="font-size:0.8rem;color:#CBD5E1;margin-left:8px;">
                         ❓ {qz['question_count']} Qs &bull; ⏱️ {mins}m &bull; 🎯 Pass {qz['passing_percentage']:.0f}%
                     </span>
                 </div>
@@ -394,6 +376,15 @@ def _render_quiz_cards(quizzes: list[dict], key_ns: str) -> None:
 
 # ==================== USER DASHBOARD ====================
 def render_user_dashboard() -> None:
+    attempts = db.get_user_attempts(user["id"])
+    badges = db.get_user_achievements(user["id"])
+    public_quizzes = db.get_quizzes(include_private=False, include_unpublished=False, public_catalog_only=True)
+
+    total_taken = len(attempts)
+    avg_score = round(sum(a["score_percentage"] for a in attempts) / total_taken, 1) if total_taken else 0.0
+    best_score = round(max((a["score_percentage"] for a in attempts), default=0.0), 1)
+    total_points = sum(a["points_earned"] for a in attempts)
+
     user_menu = [
         "Overview",
         "Explore Quizzes",
@@ -406,33 +397,23 @@ def render_user_dashboard() -> None:
         "Logout",
     ]
     with st.sidebar:
-        st.markdown("### 👤 User Workspace")
-        st.caption(f"Signed in: **@{user['username']}**")
-        picked = st.radio("User Menu", user_menu, index=user_menu.index(st.session_state["user_section"]))
-        st.divider()
-        render_theme_switcher()
+        ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · Learner")
+        picked = st.radio("Navigation", user_menu, index=user_menu.index(st.session_state["user_section"]))
+        ui.render_clarvo_goal_card("Mastery goal", total_points, 2000)
 
     if picked == "Logout":
         auth.logout_session()
         st.rerun()
 
     st.session_state["user_section"] = picked
-    attempts = db.get_user_attempts(user["id"])
-    badges = db.get_user_achievements(user["id"])
-    public_quizzes = db.get_quizzes(include_private=False, include_unpublished=False, public_catalog_only=True)
-
-    total_taken = len(attempts)
-    avg_score = round(sum(a["score_percentage"] for a in attempts) / total_taken, 1) if total_taken else 0.0
-    best_score = round(max((a["score_percentage"] for a in attempts), default=0.0), 1)
-    total_points = sum(a["points_earned"] for a in attempts)
 
     if picked == "Overview":
         st.markdown(
             f"""
-            <div class="coralo-hero">
-                <div class="coralo-pill">LEARNER DASHBOARD</div>
+            <div class="clarvo-header-banner">
+                <div class="clarvo-tag">LEARNER WORKSPACE &bull; CLARVO DARK</div>
                 <h1 style="margin:0 0 0.3rem 0;">Welcome back, {user['full_name'] or user['username']}!</h1>
-                <p style="margin:0;opacity:0.85;">Track your quiz mastery, generate custom AI practice sets, and climb the rankings.</p>
+                <p style="margin:0;color:#CBD5E1;">Track your quiz mastery, generate custom AI practice sets, and climb the rankings.</p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -518,7 +499,7 @@ def render_user_dashboard() -> None:
                     with st.spinner("Generating quiz with Groq..."):
                         try:
                             qs = quiz_engine.generate_ai_quiz(topic.strip(), count, diff)
-                            qid, slug = db.save_quiz_to_db(
+                            _, slug = db.save_quiz_to_db(
                                 title=f"{topic.strip().title()} Quiz",
                                 description=f"{diff} quiz on {topic.strip()}.",
                                 category=cat,
@@ -595,7 +576,7 @@ def render_user_dashboard() -> None:
             st.info("No badges earned yet. Complete quizzes and pass challenges to unlock badges.")
         else:
             for b in badges:
-                st.markdown(f"<div class='coralo-card'><h4>🏅 {b['badge_title']}</h4><p>{b['badge_description']}</p><small>Awarded: {b['awarded_at'][:10]}</small></div>", unsafe_allow_html=True)
+                st.markdown(f"<div class='clarvo-card'><h4>🏅 {b['badge_title']}</h4><p>{b['badge_description']}</p><small>Awarded: {b['awarded_at'][:10]}</small></div>", unsafe_allow_html=True)
 
     elif picked == "My Profile":
         st.header("👤 My Profile")
@@ -613,8 +594,8 @@ def render_user_dashboard() -> None:
                     st.error(msg)
 
     elif picked == "Settings":
-        st.header("⚙️ Preferences")
-        render_theme_switcher()
+        st.header("⚙️ Account & Workspace Info")
+        st.info("Dark theme is active across the Clarvo workspace.")
 
     ui.render_footer()
 
@@ -624,6 +605,11 @@ def render_admin_dashboard() -> None:
     if not auth.is_admin():
         st.error("Forbidden: Administrator access only.")
         st.stop()
+
+    stats = db.get_platform_stats()
+    users_all = db.get_all_users()
+    quizzes_all = db.get_quizzes(include_private=True, include_unpublished=True, public_catalog_only=False)
+    attempts_all = db.get_all_attempts_admin(limit=300)
 
     admin_menu = [
         "Overview",
@@ -639,29 +625,23 @@ def render_admin_dashboard() -> None:
         "Logout",
     ]
     with st.sidebar:
-        st.markdown("### 🛡️ Admin Console")
-        st.caption(f"Admin: **@{user['username']}**")
-        picked = st.radio("Admin Menu", admin_menu, index=admin_menu.index(st.session_state["admin_section"]))
-        st.divider()
-        render_theme_switcher()
+        ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · Admin")
+        picked = st.radio("Navigation", admin_menu, index=admin_menu.index(st.session_state["admin_section"]))
+        ui.render_clarvo_goal_card("Attempt target", stats["total_attempts"], 100)
 
     if picked == "Logout":
         auth.logout_session()
         st.rerun()
 
     st.session_state["admin_section"] = picked
-    stats = db.get_platform_stats()
-    users_all = db.get_all_users()
-    quizzes_all = db.get_quizzes(include_private=True, include_unpublished=True, public_catalog_only=False)
-    attempts_all = db.get_all_attempts_admin(limit=300)
 
     if picked == "Overview":
         st.markdown(
             """
-            <div class="coralo-hero">
-                <div class="coralo-pill">ADMINISTRATION OVERVIEW</div>
+            <div class="clarvo-header-banner">
+                <div class="clarvo-tag">ADMINISTRATION OVERVIEW &bull; CLARVO DARK</div>
                 <h1 style="margin:0 0 0.3rem 0;">Platform Control Center</h1>
-                <p style="margin:0;opacity:0.85;">Monitor users, quizzes, attempts, analytics, and AI configuration.</p>
+                <p style="margin:0;color:#CBD5E1;">Monitor users, quizzes, attempts, analytics, and AI configuration.</p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -947,7 +927,7 @@ def render_admin_dashboard() -> None:
     elif picked == "General Settings":
         st.header("⚙️ General Platform Settings")
         with st.form("gen_settings_form"):
-            pname = st.text_input("Platform Name", value=db.get_setting("platform_name", "CoralQuiz AI"))
+            pname = st.text_input("Platform Name", value=db.get_setting("platform_name", "Clarvo Quiz"))
             base_url = st.text_input("Public Base URL (optional, e.g. https://yourapp.streamlit.app)", value=st.session_state.get("public_base_url", ""))
             def_tl = st.number_input("Default Quiz Timer (seconds)", 30, 7200, int(db.get_setting("default_time_limit", "300")))
             def_pass = st.number_input("Default Passing Score (%)", 0, 100, int(db.get_setting("default_passing_score", "60")))
@@ -964,7 +944,7 @@ def render_admin_dashboard() -> None:
                 st.session_state["public_base_url"] = base_url.strip()
                 st.success("General settings saved.")
 
-    ui.render_footer(db.get_setting("platform_name", "CoralQuiz AI"))
+    ui.render_footer(db.get_setting("platform_name", "Clarvo Quiz"))
 
 
 # ==================== TOP-LEVEL ROUTING & ROLE ENFORCEMENT ====================

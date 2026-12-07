@@ -1,26 +1,65 @@
 import json
 import secrets
-from typing import Any
+from typing import Any, Optional
 
 from groq import Groq
 
 import database as db
 
 FREE_GROQ_MODELS = [
-    "openai/gpt-oss-20b",
     "llama-3.3-70b-versatile",
+    "openai/gpt-oss-20b",
     "qwen/qwen3-32b",
+    "llama-3.1-8b-instant",
 ]
 
 
+def mask_api_key(key: str) -> str:
+    clean = (key or "").strip()
+    if not clean:
+        return "Not configured"
+    if len(clean) <= 10:
+        return "*" * len(clean)
+    return f"{clean[:6]}{'*' * (len(clean) - 10)}{clean[-4:]}"
+
+
+def test_groq_connection(api_key: str, model: str) -> tuple[bool, str]:
+    if not api_key or not api_key.strip():
+        return False, "Groq API Key is empty."
+    try:
+        client = Groq(api_key=api_key.strip())
+        resp = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": "Reply with OK"}],
+            max_tokens=10,
+            temperature=0.0,
+        )
+        content = (resp.choices[0].message.content or "").strip()
+        return True, f"Connected successfully to `{model}` (Response: `{content}`)."
+    except Exception as exc:
+        return False, f"Connection failed: {exc}"
+
+
 def generate_ai_quiz(
-    api_key: str,
     quiz_topic: str,
     count: int,
     level: str,
-    model: str = "openai/gpt-oss-20b",
+    override_api_key: Optional[str] = None,
+    override_model: Optional[str] = None,
 ) -> list[dict[str, Any]]:
-    """Generate structured MCQ questions using Groq's free-tier models."""
+    cfg = db.get_groq_settings()
+    api_key = (override_api_key or cfg.get("api_key") or "").strip()
+    model = (override_model or cfg.get("model") or "llama-3.3-70b-versatile").strip()
+    temperature = float(cfg.get("temperature", 0.4))
+    max_tokens = int(cfg.get("max_tokens", 2048))
+    sys_prompt = cfg.get(
+        "system_prompt",
+        "You are a concise, accurate quiz generator that outputs strict valid JSON.",
+    )
+
+    if not api_key:
+        raise ValueError("No Groq API key configured. Please save one in Admin -> Groq AI Settings.")
+
     client = Groq(api_key=api_key)
     prompt = f"""Create {count} {level.lower()}-level multiple-choice quiz questions about: {quiz_topic}.
 Return ONLY valid JSON matching this exact schema:
@@ -38,17 +77,17 @@ Return ONLY valid JSON matching this exact schema:
     response = client.chat.completions.create(
         model=model,
         messages=[
-            {"role": "system", "content": "You are a concise quiz generator that outputs strict JSON."},
+            {"role": "system", "content": sys_prompt},
             {"role": "user", "content": prompt},
         ],
         response_format={"type": "json_object"},
-        temperature=0.4,
+        temperature=temperature,
+        max_tokens=max_tokens,
     )
     raw_content = response.choices[0].message.content or "{}"
     data = json.loads(raw_content)
     questions = data.get("questions", [])
 
-    # Validate structure so broken items never crash the UI
     cleaned: list[dict[str, Any]] = []
     for item in questions:
         options = item.get("options", [])
@@ -68,7 +107,6 @@ Return ONLY valid JSON matching this exact schema:
 
 
 def new_submission_nonce() -> str:
-    """Generate a one-time submission token to prevent duplicate leaderboard entries."""
     return secrets.token_hex(12)
 
 
@@ -78,8 +116,8 @@ def grade_quiz(
     time_taken_seconds: int,
     time_limit_seconds: int,
     difficulty: str = "Medium",
+    passing_percentage: float = 60.0,
 ) -> dict[str, Any]:
-    """Evaluate answers, compute score percentage, speed bonus, and detailed breakdown."""
     total = len(questions)
     correct = 0
     snapshot: list[dict[str, Any]] = []
@@ -102,9 +140,9 @@ def grade_quiz(
         )
 
     incorrect = total - correct
-    score_pct = (correct / total * 100.0) if total > 0 else 0.0
+    score_pct = round((correct / total * 100.0) if total > 0 else 0.0, 2)
+    passed = score_pct >= float(passing_percentage)
 
-    # Points Calculation (configurable by admin)
     pts_per_correct = int(db.get_setting("points_per_correct", "100"))
     speed_bonus_max = int(db.get_setting("speed_bonus_max", "50"))
     diff_multiplier = {"Easy": 1.0, "Medium": 1.25, "Hard": 1.5}.get(difficulty, 1.0)
@@ -119,7 +157,9 @@ def grade_quiz(
         "total_questions": total,
         "correct_answers": correct,
         "incorrect_answers": incorrect,
-        "score_percentage": round(score_pct, 2),
+        "score_percentage": score_pct,
+        "passing_percentage": float(passing_percentage),
+        "passed": passed,
         "points_earned": base_points + speed_bonus,
         "time_taken_seconds": max(1, int(time_taken_seconds)),
         "snapshot": snapshot,

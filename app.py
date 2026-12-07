@@ -1,6 +1,7 @@
 import os
 import time
 from datetime import datetime
+from typing import Optional
 
 import pandas as pd
 import streamlit as st
@@ -14,410 +15,253 @@ import ui_components as ui
 
 load_dotenv()
 
+DEFAULT_GROQ_KEY = os.getenv("GROQ_API_KEY", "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")
+
 st.set_page_config(
-    page_title="AI Quiz Generator | Challenge Your Knowledge",
+    page_title="CoralQuiz AI — Quiz Management Platform",
     page_icon="🧠",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# Initialize database & default admin account once
-db.init_db(seed_admin_hash=auth.hash_password("Admin@123"))
-ui.inject_dark_theme_css()
+db.init_db(seed_admin_hash=auth.hash_password("Admin@123"), default_groq_key=DEFAULT_GROQ_KEY)
 
-# Session Defaults
 st.session_state.setdefault("authenticated", False)
 st.session_state.setdefault("current_user", None)
-st.session_state.setdefault("nav_page", "Home")
+st.session_state.setdefault("theme_mode", "dark")
+st.session_state.setdefault("user_section", "Overview")
+st.session_state.setdefault("admin_section", "Overview")
 st.session_state.setdefault("active_quiz", None)
 st.session_state.setdefault("quiz_start_ts", None)
 st.session_state.setdefault("quiz_nonce", None)
 st.session_state.setdefault("last_result", None)
+st.session_state.setdefault("pending_quiz_slug", None)
+st.session_state.setdefault("public_base_url", os.getenv("APP_BASE_URL", ""))
+
+# Capture permanent share link query parameter (?quiz=<slug>)
+query_slug = st.query_params.get("quiz")
+if query_slug and not st.session_state.get("active_quiz"):
+    st.session_state["pending_quiz_slug"] = str(query_slug).strip()
+
+user = auth.current_user()
+active_theme = user["theme_pref"] if user else st.session_state.get("theme_mode", "dark")
+ui.inject_coralo_theme(active_theme)
 
 
-def navigate_to(page_name: str) -> None:
-    st.session_state["nav_page"] = page_name
-    st.rerun()
-
-
-def start_quiz_session(quiz_payload: dict) -> None:
-    """Initialize a timed quiz session with anti-duplicate submission nonce."""
+def launch_quiz(quiz_payload: dict) -> None:
     st.session_state["active_quiz"] = quiz_payload
     st.session_state["quiz_start_ts"] = time.time()
     st.session_state["quiz_nonce"] = quiz_engine.new_submission_nonce()
     st.session_state["last_result"] = None
-    st.session_state["nav_page"] = "Take Quiz"
+    st.query_params["quiz"] = quiz_payload["share_slug"]
     st.rerun()
 
 
-# -------------------- SIDEBAR NAVIGATION --------------------
-user = auth.refresh_current_user()
-
-with st.sidebar:
-    st.markdown("## 🧠 AI Quiz Platform")
-    if user:
-        st.success(f"Signed in as **{user['username']}** ({user['role'].upper()})")
-    else:
-        st.caption("Guest Mode — Sign in to save history & climb the leaderboard")
-
-    nav_options = ["Home", "AI Quiz Generator", "Leaderboard"]
-    if user:
-        nav_options.extend(["My Dashboard & History", "Profile Settings"])
-        if user["role"] == "admin":
-            nav_options.append("Admin Panel")
-    else:
-        nav_options.append("Login / Register")
-
-    if st.session_state.get("active_quiz"):
-        nav_options.insert(1, "Take Quiz")
-
-    current_nav = st.session_state["nav_page"]
-    if current_nav not in nav_options:
-        current_nav = "Home"
-
-    selected_nav = st.radio("Navigation", options=nav_options, index=nav_options.index(current_nav))
-    if selected_nav != st.session_state["nav_page"]:
-        st.session_state["nav_page"] = selected_nav
+def render_theme_switcher() -> None:
+    choice = st.radio(
+        "Appearance",
+        options=["dark", "light"],
+        format_func=lambda x: "🌙 Dark Mode" if x == "dark" else "☀️ Light Mode",
+        index=0 if active_theme == "dark" else 1,
+        horizontal=True,
+    )
+    if choice != active_theme:
+        st.session_state["theme_mode"] = choice
+        if user:
+            db.update_user_theme(user["id"], choice)
+            auth.refresh_current_user()
         st.rerun()
 
-    st.divider()
-    st.markdown("#### ⚡ Groq AI Settings")
-    default_groq = os.getenv("GROQ_API_KEY", "")
-    if not default_groq and "GROQ_API_KEY" in st.secrets:
-        default_groq = st.secrets["GROQ_API_KEY"]
 
-    groq_api_key = st.text_input(
-        "Groq API Key",
-        value=st.session_state.get("groq_api_key", default_groq),
-        type="password",
-        help="Free API key from console.groq.com",
-    )
-    st.session_state["groq_api_key"] = groq_api_key
-
-    selected_model = st.selectbox(
-        "Free-Tier Model",
-        options=quiz_engine.FREE_GROQ_MODELS,
-        index=0,
-    )
-    st.session_state["groq_model"] = selected_model
-
-    if user:
-        st.divider()
-        if st.button("🚪 Logout", use_container_width=True):
-            auth.logout_session()
-            st.session_state["nav_page"] = "Home"
-            st.rerun()
-
-
-# ==================== PAGE 1: PUBLIC QUIZ HOMEPAGE ====================
-def render_home_page() -> None:
+# ==================== SHARED QUIZ LANDING + LOGIN GATE ====================
+def render_shared_quiz_gate(slug: str) -> None:
+    quiz = db.get_quiz_with_questions_by_slug(slug)
     st.markdown(
         """
-        <div class="hero-box">
-            <div class="hero-badge">AI-POWERED QUIZ MANAGEMENT PLATFORM</div>
-            <h1 class="hero-title">Challenge Your Knowledge</h1>
-            <p class="hero-subtitle">
-                Generate custom AI quizzes in seconds with Groq LLMs, race against configurable countdown timers,
-                export printable PDF study reports, and compete on the global leaderboard.
+        <div class="coralo-hero">
+            <div class="coralo-pill">SHARED QUIZ LINK</div>
+            <h2 style="margin:0;">Direct Quiz Access</h2>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    if not quiz or not quiz["is_published"] or quiz["visibility"] == "Private":
+        st.error("This shared quiz link is invalid, unpublished, or private.")
+        if st.button("Go to Login / Register"):
+            st.session_state["pending_quiz_slug"] = None
+            st.query_params.clear()
+            st.rerun()
+        return
+
+    st.markdown(f"### {quiz['title']}")
+    st.write(quiz["description"] or "Complete this quiz to test your knowledge.")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Category", quiz["category"])
+    c2.metric("Difficulty", quiz["difficulty"])
+    c3.metric("Questions", len(quiz["questions"]))
+    c4.metric("Time Limit", f"{max(1, quiz['time_limit_seconds'] // 60)} min")
+
+    if not user:
+        st.warning("Please **Sign In** or **Register** to start this quiz and save your attempt to your account.")
+        render_auth_screen(redirect_slug=slug)
+    else:
+        b1, b2 = st.columns([1.5, 1])
+        with b1:
+            if st.button("▶ Start Quiz Now", type="primary", use_container_width=True):
+                st.session_state["pending_quiz_slug"] = None
+                launch_quiz(quiz)
+        with b2:
+            if st.button("Back to Dashboard", use_container_width=True):
+                st.session_state["pending_quiz_slug"] = None
+                st.query_params.clear()
+                st.rerun()
+
+
+# ==================== AUTHENTICATION SCREEN (UNAUTHENTICATED ENTRY) ====================
+def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
+    platform_name = db.get_setting("platform_name", "CoralQuiz AI")
+    st.markdown(
+        f"""
+        <div class="coralo-hero">
+            <div class="coralo-pill">AUTHENTICATION REQUIRED</div>
+            <h1 style="margin:0 0 0.4rem 0;">{platform_name}</h1>
+            <p style="margin:0;opacity:0.85;">
+                Sign in or create an account to access your personalized quiz dashboard, take timed AI quizzes,
+                track score history, and compete on the leaderboard.
             </p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    cta1, cta2, cta3 = st.columns([1.2, 1.2, 2.6])
-    with cta1:
-        if st.button("🚀 Start AI Quiz Generator", type="primary", use_container_width=True):
-            navigate_to("AI Quiz Generator")
-    with cta2:
-        if not user:
-            if st.button("🔐 Login / Register", use_container_width=True):
-                navigate_to("Login / Register")
-        else:
-            if st.button("📊 My Dashboard", use_container_width=True):
-                navigate_to("My Dashboard & History")
+    tab_login, tab_reg, tab_forgot = st.tabs(["🔐 Login", "✨ Register", "🔑 Forgot Password"])
 
-    st.write("")
-    stats = db.get_platform_stats()
-    s1, s2, s3, s4 = st.columns(4)
-    with s1:
-        ui.render_stat_card("Total Quizzes", str(stats["total_quizzes"]), "Curated & AI-Generated")
-    with s2:
-        ui.render_stat_card("Registered Users", str(stats["total_users"]), f"{stats['active_users']} active")
-    with s3:
-        ui.render_stat_card("Quiz Attempts", str(stats["total_attempts"]), "Tracked globally")
-    with s4:
-        ui.render_stat_card("Avg Platform Score", f"{stats['average_score']}%", "Across all submissions")
+    with tab_login:
+        with st.form("login_form"):
+            ident = st.text_input("Username or Email")
+            pw = st.text_input("Password", type="password")
+            if st.form_submit_button("Sign In", type="primary"):
+                ok, msg, logged_user = auth.authenticate_user(ident, pw)
+                if ok and logged_user:
+                    auth.login_session(logged_user)
+                    if redirect_slug:
+                        target_q = db.get_quiz_with_questions_by_slug(redirect_slug)
+                        st.session_state["pending_quiz_slug"] = None
+                        if target_q and target_q["is_published"] and target_q["visibility"] != "Private":
+                            launch_quiz(target_q)
+                    if logged_user["role"] == "admin":
+                        st.session_state["admin_section"] = "Overview"
+                    else:
+                        st.session_state["user_section"] = "Overview"
+                    st.rerun()
+                else:
+                    st.error(msg)
+        st.caption("Admin Login: `admin` / `Admin@123`")
 
-    st.divider()
-    st.subheader("🔍 Explore Quizzes")
+    with tab_reg:
+        with st.form("register_form"):
+            full_name = st.text_input("Full Name")
+            username = st.text_input("Username (3–24 chars: letters, numbers, underscores)")
+            email = st.text_input("Email Address")
+            pw1 = st.text_input("Password (min 6 chars)", type="password")
+            pw2 = st.text_input("Confirm Password", type="password")
+            if st.form_submit_button("Create Account", type="primary"):
+                if pw1 != pw2:
+                    st.error("Passwords do not match.")
+                else:
+                    ok, msg = auth.register_user(username, email, pw1, full_name)
+                    if ok:
+                        st.success(f"{msg} You can now sign in on the Login tab.")
+                    else:
+                        st.error(msg)
 
-    f1, f2, f3 = st.columns([2.2, 1.2, 1.2])
-    with f1:
-        search_q = st.text_input("Search by title, topic, or keyword", placeholder="e.g., Python, AI, Geography...")
-    with f2:
-        categories = ["All"] + db.get_distinct_categories()
-        cat_filter = st.selectbox("Category", categories)
-    with f3:
-        diff_filter = st.selectbox("Difficulty", ["All", "Easy", "Medium", "Hard"])
+    with tab_forgot:
+        st.markdown("#### 1. Request Recovery Token")
+        with st.form("reset_req_form"):
+            remail = st.text_input("Account Email")
+            if st.form_submit_button("Generate Recovery Token"):
+                ok, res = auth.initiate_password_reset(remail)
+                if ok:
+                    st.info(f"Recovery Token: **`{res}`** — enter this below with your new password.")
+                else:
+                    st.error(res)
 
-    all_quizzes = db.get_quizzes(search=search_q, category=cat_filter, difficulty=diff_filter)
-
-    tab_featured, tab_popular, tab_latest = st.tabs(["⭐ Featured Quizzes", "🔥 Popular Quizzes", "🆕 Latest Quizzes"])
-
-    def render_quiz_grid(quiz_list: list[dict], key_prefix: str) -> None:
-        if not quiz_list:
-            st.info("No quizzes match your current filters. Try generating one with the AI Quiz Generator!")
-            return
-        cols = st.columns(2)
-        for idx, qz in enumerate(quiz_list):
-            with cols[idx % 2]:
-                mins = max(1, qz["time_limit_seconds"] // 60)
-                st.markdown(
-                    f"""
-                    <div class="quiz-card">
-                        <div class="quiz-card-title">{qz['title']}</div>
-                        <div class="quiz-card-desc">{qz['description'] or 'Test your mastery in this timed challenge.'}</div>
-                        <div>
-                            <span class="pill pill-cat">{qz['category']}</span>
-                            {ui.difficulty_pill_html(qz['difficulty'])}
-                            <span style="color:#94A3B8;font-size:0.8rem;">❓ {qz['question_count']} Qs &bull; ⏱️ {mins}m &bull; 🎯 {qz['attempt_count']} plays</span>
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-                b1, b2 = st.columns(2)
-                with b1:
-                    if st.button("▶ Start Quiz", key=f"{key_prefix}_start_{qz['id']}", use_container_width=True):
-                        full_quiz = db.get_quiz_with_questions(qz["id"])
-                        if full_quiz and full_quiz["questions"]:
-                            start_quiz_session(full_quiz)
-                        else:
-                            st.warning("This quiz has no questions yet.")
-                with b2:
-                    full_quiz = db.get_quiz_with_questions(qz["id"])
-                    if full_quiz and full_quiz["questions"]:
-                        pdf_bytes = pdf_exporter.generate_quiz_sheet_pdf(
-                            full_quiz["title"],
-                            full_quiz["category"],
-                            full_quiz["difficulty"],
-                            full_quiz["questions"],
-                            include_answers=False,
-                        )
-                        st.download_button(
-                            "📄 Worksheet PDF",
-                            data=pdf_bytes,
-                            file_name=f"{qz['title'].lower().replace(' ', '_')}_worksheet.pdf",
-                            mime="application/pdf",
-                            key=f"{key_prefix}_pdf_{qz['id']}",
-                            use_container_width=True,
-                        )
-
-    with tab_featured:
-        featured = [q for q in all_quizzes if q["is_featured"] == 1] or all_quizzes[:4]
-        render_quiz_grid(featured, "feat")
-
-    with tab_popular:
-        popular = sorted(all_quizzes, key=lambda x: x["attempt_count"], reverse=True)
-        render_quiz_grid(popular, "pop")
-
-    with tab_latest:
-        latest = sorted(all_quizzes, key=lambda x: x["created_at"], reverse=True)
-        render_quiz_grid(latest, "lat")
-
-    st.divider()
-    st.subheader("🏆 Top Leaderboard Preview")
-    leaders = db.get_leaderboard(period="All-Time", limit=5)
-    if leaders:
-        df_lead = pd.DataFrame(leaders)[["username", "total_points", "quizzes_completed", "average_score", "badge_count"]]
-        df_lead.index = range(1, len(df_lead) + 1)
-        df_lead.columns = ["Player", "Total Points", "Quizzes Completed", "Avg Score (%)", "Badges"]
-        st.dataframe(df_lead, use_container_width=True)
-    else:
-        st.info("No ranked attempts yet. Complete a quiz while logged in to claim #1!")
-
-    ui.render_footer()
+        st.markdown("#### 2. Set New Password")
+        with st.form("reset_do_form"):
+            cemail = st.text_input("Email", key="rst_email")
+            rtoken = st.text_input("Recovery Token", key="rst_tok")
+            npw = st.text_input("New Password", type="password", key="rst_pw")
+            if st.form_submit_button("Update Password", type="primary"):
+                ok, msg = auth.complete_password_reset(cemail, rtoken, npw)
+                if ok:
+                    st.success(msg)
+                else:
+                    st.error(msg)
 
 
-# ==================== PAGE 2: EXISTING AI QUIZ GENERATOR (UPGRADED) ====================
-def render_ai_generator_page() -> None:
-    st.title("🧠 AI Quiz Generator")
-    st.caption("Generate custom multiple-choice quizzes using Groq's free-tier models, play timed, save to library, or export as PDF.")
-
-    if not st.session_state.get("groq_api_key"):
-        st.warning("Enter your `GROQ_API_KEY` in the left sidebar (or `.env`) to generate AI quizzes.")
-        return
-
-    with st.form("ai_gen_form"):
-        topic = st.text_input("Quiz Topic", placeholder="e.g., Python decorators, World War II, Photosynthesis")
-        c1, c2, c3, c4 = st.columns(4)
-        with c1:
-            num_questions = st.slider("Questions", min_value=1, max_value=15, value=5)
-        with c2:
-            difficulty = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"], index=1)
-        with c3:
-            category = st.text_input("Category", value="AI Generated")
-        with c4:
-            default_mins = max(1, int(db.get_setting("default_time_limit", "300")) // 60)
-            time_limit_mins = st.number_input("Time Limit (mins)", min_value=1, max_value=60, value=default_mins)
-
-        save_to_library = st.checkbox("Publish quiz to public Quiz Library", value=True)
-        submitted = st.form_submit_button("✨ Generate Quiz", type="primary")
-
-    if submitted:
-        if not topic.strip():
-            st.warning("Please enter a quiz topic first.")
-        else:
-            with st.spinner("Generating questions via Groq..."):
-                try:
-                    questions = quiz_engine.generate_ai_quiz(
-                        api_key=st.session_state["groq_api_key"],
-                        quiz_topic=topic.strip(),
-                        count=num_questions,
-                        level=difficulty,
-                        model=st.session_state.get("groq_model", "openai/gpt-oss-20b"),
-                    )
-                    quiz_title = f"{topic.strip().title()} Quiz"
-                    saved_id = None
-                    if save_to_library:
-                        saved_id = db.save_quiz_to_db(
-                            title=quiz_title,
-                            description=f"AI-generated {difficulty} quiz covering {topic.strip()}.",
-                            category=category.strip() or "AI Generated",
-                            difficulty=difficulty,
-                            time_limit_seconds=int(time_limit_mins) * 60,
-                            questions=questions,
-                            created_by=user["id"] if user else None,
-                            is_featured=0,
-                            is_public=1,
-                        )
-                    st.session_state["generated_preview"] = {
-                        "id": saved_id,
-                        "title": quiz_title,
-                        "category": category.strip() or "AI Generated",
-                        "difficulty": difficulty,
-                        "time_limit_seconds": int(time_limit_mins) * 60,
-                        "questions": questions,
-                    }
-                    st.success(f"Generated {len(questions)} questions for **{quiz_title}**!")
-                except Exception as exc:
-                    st.error(f"Could not generate quiz: {exc}")
-
-    preview = st.session_state.get("generated_preview")
-    if preview:
-        st.divider()
-        st.subheader(f"Ready: {preview['title']}")
-        a1, a2, a3 = st.columns(3)
-        with a1:
-            if st.button("⏱️ Start Timed Quiz Now", type="primary", use_container_width=True):
-                start_quiz_session(preview)
-        with a2:
-            pdf_with_ans = pdf_exporter.generate_quiz_sheet_pdf(
-                preview["title"],
-                preview["category"],
-                preview["difficulty"],
-                preview["questions"],
-                include_answers=True,
-            )
-            st.download_button(
-                "📥 Download PDF (With Answers)",
-                data=pdf_with_ans,
-                file_name=f"{preview['title'].lower().replace(' ', '_')}_answer_key.pdf",
-                mime="application/pdf",
-                use_container_width=True,
-            )
-        with a3:
-            pdf_blank = pdf_exporter.generate_quiz_sheet_pdf(
-                preview["title"],
-                preview["category"],
-                preview["difficulty"],
-                preview["questions"],
-                include_answers=False,
-            )
-            st.download_button(
-                "📄 Download PDF (Blank Sheet)",
-                data=pdf_blank,
-                file_name=f"{preview['title'].lower().replace(' ', '_')}_blank.pdf",
-                mime="application/pdf",
-                use_container_width=True,
-            )
-
-        with st.expander("Preview Generated Questions"):
-            for i, q in enumerate(preview["questions"], 1):
-                st.markdown(f"**Q{i}. {q['question']}**")
-                for opt in q["options"]:
-                    st.write(f"- {opt}")
-                st.caption(f"Answer: {q['answer']} — {q.get('explanation', '')}")
-
-    ui.render_footer()
-
-
-# ==================== PAGE 3: TIMED QUIZ RUNNER & RESULTS ====================
-def render_take_quiz_page() -> None:
-    quiz = st.session_state.get("active_quiz")
-    if not quiz:
-        st.info("Select a quiz from the Homepage or generate one first.")
-        return
-
-    st.title(f"📝 {quiz['title']}")
+# ==================== ACTIVE QUIZ RUNNER ====================
+def render_active_quiz_runner() -> None:
+    quiz = st.session_state["active_quiz"]
     st.markdown(
-        f"<span class='pill pill-cat'>{quiz.get('category', 'General')}</span> {ui.difficulty_pill_html(quiz.get('difficulty', 'Medium'))}",
+        f"""
+        <div class="coralo-hero">
+            <div class="coralo-pill">{quiz['category'].upper()} &bull; {quiz['difficulty'].upper()}</div>
+            <h2 style="margin:0 0 0.3rem 0;">{quiz['title']}</h2>
+            <p style="margin:0;opacity:0.85;">{quiz.get('description', '')}</p>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 
-    if not user:
-        st.warning("Guest Mode: You can take this quiz, but **log in or register** to save history, earn points, and appear on the leaderboard.")
-
     time_limit = int(quiz.get("time_limit_seconds", 300))
+    passing_pct = float(quiz.get("passing_percentage", 60.0))
     start_ts = st.session_state.get("quiz_start_ts") or time.time()
     elapsed = int(time.time() - start_ts)
     remaining = max(0, time_limit - elapsed)
 
-    # Render live JS timer if not yet graded
     if not st.session_state.get("last_result"):
-        ui.render_live_timer(remaining_seconds=remaining, total_seconds=time_limit)
+        ui.render_live_timer(remaining, time_limit)
 
     questions = quiz.get("questions", [])
-    user_answers: dict[int, str] = {}
+    answers: dict[int, str] = {}
+    nonce = st.session_state.get("quiz_nonce") or "run"
 
-    for idx, item in enumerate(questions):
-        st.markdown(f"**Q{idx + 1}. {item['question']}**")
-        user_answers[idx] = st.radio(
-            f"Select answer for Q{idx + 1}",
-            options=item["options"],
+    for idx, q in enumerate(questions):
+        st.markdown(f"**Q{idx + 1}. {q['question']}**")
+        answers[idx] = st.radio(
+            f"q_{idx}",
+            options=q["options"],
             index=None,
-            key=f"active_q_{st.session_state['quiz_nonce']}_{idx}",
+            key=f"ans_{nonce}_{idx}",
             label_visibility="collapsed",
         )
-        st.write("")
 
-    col_sub, col_cancel = st.columns([2, 1])
-    with col_sub:
-        submit_clicked = st.button("✅ Submit Quiz", type="primary", use_container_width=True)
-    with col_cancel:
-        if st.button("✖ Exit Quiz", use_container_width=True):
+    c_sub, c_exit = st.columns([2, 1])
+    with c_sub:
+        submitted = st.button("✅ Submit Quiz", type="primary", use_container_width=True)
+    with c_exit:
+        if st.button("← Exit Quiz", use_container_width=True):
             st.session_state["active_quiz"] = None
             st.session_state["last_result"] = None
-            navigate_to("Home")
+            st.query_params.clear()
+            st.rerun()
 
-    # Auto-submit if server-side elapsed time exceeded limit or user clicked submit
-    if (submit_clicked or remaining == 0) and not st.session_state.get("last_result"):
+    if (submitted or remaining == 0) and not st.session_state.get("last_result"):
         final_elapsed = int(time.time() - start_ts)
         timed_out = final_elapsed > time_limit
         graded = quiz_engine.grade_quiz(
             questions=questions,
-            user_answers=user_answers,
+            user_answers=answers,
             time_taken_seconds=min(final_elapsed, time_limit) if timed_out else final_elapsed,
             time_limit_seconds=time_limit,
             difficulty=quiz.get("difficulty", "Medium"),
+            passing_percentage=passing_pct,
         )
         graded["timed_out"] = timed_out
         graded["quiz_title"] = quiz["title"]
         graded["completed_at"] = datetime.utcnow().isoformat()
         graded["unlocked_badges"] = []
 
-        # Persist to DB if authenticated (preventing duplicate submission via nonce)
         if user and st.session_state.get("quiz_nonce"):
             _, badges = db.record_quiz_attempt(
                 user_id=user["id"],
@@ -427,6 +271,8 @@ def render_take_quiz_page() -> None:
                 correct_answers=graded["correct_answers"],
                 incorrect_answers=graded["incorrect_answers"],
                 score_percentage=graded["score_percentage"],
+                passing_percentage=graded["passing_percentage"],
+                passed=graded["passed"],
                 points_earned=graded["points_earned"],
                 time_taken_seconds=graded["time_taken_seconds"],
                 time_limit_seconds=time_limit,
@@ -434,464 +280,703 @@ def render_take_quiz_page() -> None:
                 answers_snapshot=graded["snapshot"],
             )
             graded["unlocked_badges"] = badges
-            st.session_state["quiz_nonce"] = None  # Invalidate nonce so refresh cannot double-submit
+            st.session_state["quiz_nonce"] = None
 
         st.session_state["last_result"] = graded
         st.rerun()
 
-    result = st.session_state.get("last_result")
-    if result:
+    res = st.session_state.get("last_result")
+    if res:
         st.divider()
-        st.subheader("🎉 Quiz Performance Summary")
-        if result["timed_out"]:
-            st.warning("Time expired! Your quiz was automatically submitted.")
-        for b in result.get("unlocked_badges", []):
-            st.toast(f"🏅 Achievement Unlocked: {b}!", icon="🏅")
-            st.success(f"🏅 New Badge Unlocked: **{b}**")
+        st.subheader("Quiz Results")
+        if res["timed_out"]:
+            st.warning("Time limit reached — quiz was automatically submitted.")
+        if res["passed"]:
+            st.success(f"🎉 PASSED ({res['score_percentage']:.1f}% vs {res['passing_percentage']:.1f}% passing threshold)")
+        else:
+            st.error(f"Score: {res['score_percentage']:.1f}% — Passing score required: {res['passing_percentage']:.1f}%")
 
-        r1, r2, r3, r4 = st.columns(4)
-        mins, secs = divmod(result["time_taken_seconds"], 60)
-        with r1:
-            ui.render_stat_card("Score", f"{result['score_percentage']:.1f}%")
-        with r2:
-            ui.render_stat_card("Correct", f"{result['correct_answers']} / {result['total_questions']}")
-        with r3:
-            ui.render_stat_card("Points Earned", f"+{result['points_earned']}")
-        with r4:
-            ui.render_stat_card("Time Taken", f"{mins}m {secs}s")
+        for b in res.get("unlocked_badges", []):
+            st.toast(f"🏅 Badge Unlocked: {b}", icon="🏅")
 
-        # Download PDF Report
-        report_pdf = pdf_exporter.generate_attempt_report_pdf(
+        m1, m2, m3, m4 = st.columns(4)
+        mins, secs = divmod(res["time_taken_seconds"], 60)
+        with m1:
+            ui.render_metric_card("Score", f"{res['score_percentage']:.1f}%")
+        with m2:
+            ui.render_metric_card("Correct", f"{res['correct_answers']} / {res['total_questions']}")
+        with m3:
+            ui.render_metric_card("Points Earned", f"+{res['points_earned']}")
+        with m4:
+            ui.render_metric_card("Time Taken", f"{mins}m {secs}s")
+
+        pdf_bytes = pdf_exporter.generate_attempt_report_pdf(
             {
-                "quiz_title": result["quiz_title"],
-                "completed_at": result["completed_at"],
-                "score_percentage": result["score_percentage"],
-                "correct_answers": result["correct_answers"],
-                "total_questions": result["total_questions"],
-                "incorrect_answers": result["incorrect_answers"],
-                "points_earned": result["points_earned"],
-                "time_taken_seconds": result["time_taken_seconds"],
-                "answers_snapshot": result["snapshot"],
+                "quiz_title": res["quiz_title"],
+                "completed_at": res["completed_at"],
+                "score_percentage": res["score_percentage"],
+                "passed": res["passed"],
+                "correct_answers": res["correct_answers"],
+                "total_questions": res["total_questions"],
+                "incorrect_answers": res["incorrect_answers"],
+                "points_earned": res["points_earned"],
+                "time_taken_seconds": res["time_taken_seconds"],
+                "answers_snapshot": res["snapshot"],
             },
-            username=user["username"] if user else "Guest User",
+            username=user["username"] if user else "Learner",
         )
         st.download_button(
-            "📥 Download Performance Report (PDF)",
-            data=report_pdf,
-            file_name=f"{result['quiz_title'].lower().replace(' ', '_')}_report.pdf",
+            "📥 Download Attempt Report PDF",
+            data=pdf_bytes,
+            file_name=f"{res['quiz_title'].lower().replace(' ', '_')}_report.pdf",
             mime="application/pdf",
             type="primary",
         )
 
-        st.subheader("Detailed Answer Review")
-        for idx, item in enumerate(result["snapshot"], 1):
+        st.subheader("Question-by-Question Review")
+        for idx, item in enumerate(res["snapshot"], 1):
             if item["is_correct"]:
-                st.success(f"**Q{idx}. {item['question']}**\n\nYour Answer: **{item['selected_answer']}** ✅\n\n_{item['explanation']}_")
+                st.success(f"**Q{idx}. {item['question']}** — Your Answer: `{item['selected_answer']}` ✅\n\n_{item['explanation']}_")
             else:
                 st.error(
-                    f"**Q{idx}. {item['question']}**\n\nYour Answer: **{item['selected_answer']}** ❌ | Correct Answer: **{item['correct_answer']}**\n\n_{item['explanation']}_"
+                    f"**Q{idx}. {item['question']}** — Your Answer: `{item['selected_answer']}` ❌ | Correct: `{item['correct_answer']}`\n\n_{item['explanation']}_"
                 )
 
 
-# ==================== PAGE 4: AUTHENTICATION (LOGIN / REGISTER / RESET) ====================
-def render_auth_page() -> None:
-    st.title("🔐 Account Access")
-    tab_login, tab_reg, tab_reset = st.tabs(["Login", "Create Account", "Forgot Password"])
-
-    with tab_login:
-        with st.form("login_form"):
-            ident = st.text_input("Username or Email")
-            pw = st.text_input("Password", type="password")
-            if st.form_submit_button("Sign In", type="primary"):
-                ok, msg, u = auth.authenticate_user(ident, pw)
-                if ok and u:
-                    auth.login_session(u)
-                    st.success(msg)
-                    navigate_to("My Dashboard & History")
-                else:
-                    st.error(msg)
-        st.caption("Default Demo Admin Credentials: `admin` / `Admin@123`")
-
-    with tab_reg:
-        with st.form("register_form"):
-            full_name = st.text_input("Full Name")
-            username = st.text_input("Username (letters, numbers, underscores)")
-            email = st.text_input("Email Address")
-            pw1 = st.text_input("Password (min 6 characters)", type="password")
-            pw2 = st.text_input("Confirm Password", type="password")
-            if st.form_submit_button("Create Account", type="primary"):
-                if pw1 != pw2:
-                    st.error("Passwords do not match.")
-                else:
-                    ok, msg = auth.register_user(username, email, pw1, full_name)
-                    if ok:
-                        st.success(msg + " Please switch to the Login tab.")
-                    else:
-                        st.error(msg)
-
-    with tab_reset:
-        st.markdown("#### Step 1: Request a Recovery Token")
-        with st.form("req_reset_form"):
-            reset_email = st.text_input("Registered Email Address")
-            if st.form_submit_button("Generate Recovery Token"):
-                ok, token_or_msg = auth.initiate_password_reset(reset_email)
-                if ok:
-                    st.info(f"Your password recovery token is: **`{token_or_msg}`** (Use this below to set a new password).")
-                else:
-                    st.error(token_or_msg)
-
-        st.markdown("#### Step 2: Set New Password")
-        with st.form("complete_reset_form"):
-            conf_email = st.text_input("Email Address")
-            token_in = st.text_input("Recovery Token")
-            new_pw = st.text_input("New Password", type="password")
-            if st.form_submit_button("Reset Password", type="primary"):
-                ok, msg = auth.complete_password_reset(conf_email, token_in, new_pw)
-                if ok:
-                    st.success(msg)
-                else:
-                    st.error(msg)
-
-
-# ==================== PAGE 5: USER DASHBOARD, HISTORY & BADGES ====================
-def render_user_dashboard_page() -> None:
-    if not user:
-        navigate_to("Login / Register")
+def _render_quiz_cards(quizzes: list[dict], key_ns: str) -> None:
+    if not quizzes:
+        st.info("No quizzes found matching your criteria.")
         return
+    cols = st.columns(2)
+    for idx, qz in enumerate(quizzes):
+        with cols[idx % 2]:
+            mins = max(1, qz["time_limit_seconds"] // 60)
+            share_url = ui.build_share_url(qz["share_slug"])
+            st.markdown(
+                f"""
+                <div class="coralo-card">
+                    <div class="coralo-pill">{qz['category']} &bull; {qz['visibility']}</div>
+                    <h4 style="margin:0.2rem 0;">{qz['title']}</h4>
+                    <p style="font-size:0.88rem;opacity:0.82;margin:0 0 0.6rem 0;">{qz.get('description') or 'Timed interactive quiz.'}</p>
+                    {ui.difficulty_badge(qz['difficulty'])}
+                    <span style="font-size:0.8rem;opacity:0.8;margin-left:8px;">
+                        ❓ {qz['question_count']} Qs &bull; ⏱️ {mins}m &bull; 🎯 Pass {qz['passing_percentage']:.0f}%
+                    </span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            c1, c2 = st.columns(2)
+            with c1:
+                if st.button("▶ Start Quiz", key=f"{key_ns}_start_{qz['id']}", type="primary", use_container_width=True):
+                    full = db.get_quiz_with_questions_by_id(qz["id"])
+                    if full and full["questions"]:
+                        launch_quiz(full)
+                    else:
+                        st.warning("This quiz has no questions.")
+            with c2:
+                full = db.get_quiz_with_questions_by_id(qz["id"])
+                if full and full["questions"]:
+                    pdf_data = pdf_exporter.generate_quiz_sheet_pdf(
+                        full["title"], full["category"], full["difficulty"], full["questions"], include_answers=True
+                    )
+                    st.download_button(
+                        "📄 Quiz PDF",
+                        data=pdf_data,
+                        file_name=f"{full['share_slug']}_quiz.pdf",
+                        mime="application/pdf",
+                        key=f"{key_ns}_pdf_{qz['id']}",
+                        use_container_width=True,
+                    )
+            with st.expander("🔗 Shareable Quiz Link"):
+                st.code(share_url, language="text")
 
-    st.title(f"📊 {user['full_name'] or user['username']}'s Dashboard")
+
+# ==================== USER DASHBOARD ====================
+def render_user_dashboard() -> None:
+    user_menu = [
+        "Overview",
+        "Explore Quizzes",
+        "My Quizzes",
+        "Quiz History",
+        "Leaderboard",
+        "Achievements",
+        "My Profile",
+        "Settings",
+        "Logout",
+    ]
+    with st.sidebar:
+        st.markdown("### 👤 User Workspace")
+        st.caption(f"Signed in: **@{user['username']}**")
+        picked = st.radio("User Menu", user_menu, index=user_menu.index(st.session_state["user_section"]))
+        st.divider()
+        render_theme_switcher()
+
+    if picked == "Logout":
+        auth.logout_session()
+        st.rerun()
+
+    st.session_state["user_section"] = picked
     attempts = db.get_user_attempts(user["id"])
     badges = db.get_user_achievements(user["id"])
+    public_quizzes = db.get_quizzes(include_private=False, include_unpublished=False, public_catalog_only=True)
 
     total_taken = len(attempts)
     avg_score = round(sum(a["score_percentage"] for a in attempts) / total_taken, 1) if total_taken else 0.0
+    best_score = round(max((a["score_percentage"] for a in attempts), default=0.0), 1)
     total_points = sum(a["points_earned"] for a in attempts)
 
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        ui.render_stat_card("Quizzes Completed", str(total_taken))
-    with c2:
-        ui.render_stat_card("Average Score", f"{avg_score}%")
-    with c3:
-        ui.render_stat_card("Career Points", f"{total_points:,}")
-    with c4:
-        ui.render_stat_card("Badges Earned", str(len(badges)))
+    if picked == "Overview":
+        st.markdown(
+            f"""
+            <div class="coralo-hero">
+                <div class="coralo-pill">LEARNER DASHBOARD</div>
+                <h1 style="margin:0 0 0.3rem 0;">Welcome back, {user['full_name'] or user['username']}!</h1>
+                <p style="margin:0;opacity:0.85;">Track your quiz mastery, generate custom AI practice sets, and climb the rankings.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        m1, m2, m3, m4 = st.columns(4)
+        with m1:
+            ui.render_metric_card("Quizzes Attempted", str(total_taken))
+        with m2:
+            ui.render_metric_card("Average Score", f"{avg_score}%")
+        with m3:
+            ui.render_metric_card("Best Score", f"{best_score}%")
+        with m4:
+            ui.render_metric_card("Total Points", f"{total_points:,}")
 
-    if attempts:
-        st.subheader("📈 Score Progression")
-        chart_df = pd.DataFrame(reversed(attempts))[["completed_at", "score_percentage", "quiz_title"]]
-        chart_df["Attempt"] = range(1, len(chart_df) + 1)
-        st.line_chart(chart_df.set_index("Attempt")["score_percentage"], height=220)
+        ch1, ch2 = st.columns(2)
+        with ch1:
+            st.subheader("📈 Score Performance")
+            if attempts:
+                df_perf = pd.DataFrame(reversed(attempts))
+                df_perf["Attempt #"] = range(1, len(df_perf) + 1)
+                st.line_chart(df_perf.set_index("Attempt #")["score_percentage"], height=220)
+            else:
+                st.info("Complete a quiz to view your score chart.")
+        with ch2:
+            st.subheader("📅 Weekly Learning Progress")
+            if attempts:
+                df_wk = pd.DataFrame(attempts)
+                df_wk["Date"] = df_wk["completed_at"].str[:10]
+                daily_pts = df_wk.groupby("Date")["points_earned"].sum()
+                st.bar_chart(daily_pts, height=220)
+            else:
+                st.info("Your daily points chart will appear here after your first quiz.")
 
-    tab_hist, tab_badges = st.tabs(["📜 Quiz History & Review", "🏅 Achievements & Badges"])
+        a1, a2 = st.columns(2)
+        with a1:
+            st.subheader("🕒 Recent Quiz Activity")
+            for act in attempts[:5]:
+                st.markdown(
+                    f"- **{act['quiz_title']}** — `{act['score_percentage']:.1f}%` (`+{act['points_earned']} pts`) • {act['completed_at'][:10]}"
+                )
+            if not attempts:
+                st.caption("No attempts yet.")
+        with a2:
+            st.subheader("🏅 Recent Achievements")
+            for b in badges[:5]:
+                st.markdown(f"- **🏅 {b['badge_title']}** — {b['badge_description']}")
+            if not badges:
+                st.caption("Complete quizzes to unlock badges.")
 
-    with tab_hist:
+        st.subheader("💡 Recommended Quizzes")
+        _render_quiz_cards(public_quizzes[:4], "u_rec")
+
+    elif picked == "Explore Quizzes":
+        st.header("🔎 Explore Quizzes")
+        f1, f2, f3 = st.columns([2, 1, 1])
+        with f1:
+            q_search = st.text_input("Search quizzes", placeholder="Title, topic, description...")
+        with f2:
+            q_cat = st.selectbox("Category", ["All"] + db.get_category_names())
+        with f3:
+            q_diff = st.selectbox("Difficulty", ["All", "Easy", "Medium", "Hard"])
+        filtered = db.get_quizzes(search=q_search, category=q_cat, difficulty=q_diff, include_private=False, public_catalog_only=True)
+        _render_quiz_cards(filtered, "u_exp")
+
+    elif picked == "My Quizzes":
+        st.header("✨ AI Quiz Generator & My Quizzes")
+        with st.form("user_gen_quiz_form"):
+            topic = st.text_input("Topic", placeholder="e.g., Data Structures, World History, SQL")
+            c1, c2, c3, c4 = st.columns(4)
+            with c1:
+                count = st.slider("Questions", 1, 12, 5)
+            with c2:
+                diff = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"], index=1)
+            with c3:
+                cat = st.selectbox("Category", db.get_category_names() or ["General Knowledge"])
+            with c4:
+                mins = st.number_input("Time Limit (mins)", 1, 60, max(1, int(db.get_setting("default_time_limit", "300")) // 60))
+            vis = st.selectbox("Visibility", ["Public", "Unlisted"])
+            if st.form_submit_button("Generate & Save Quiz", type="primary"):
+                if not topic.strip():
+                    st.warning("Please enter a quiz topic.")
+                else:
+                    with st.spinner("Generating quiz with Groq..."):
+                        try:
+                            qs = quiz_engine.generate_ai_quiz(topic.strip(), count, diff)
+                            qid, slug = db.save_quiz_to_db(
+                                title=f"{topic.strip().title()} Quiz",
+                                description=f"{diff} quiz on {topic.strip()}.",
+                                category=cat,
+                                difficulty=diff,
+                                time_limit_seconds=int(mins) * 60,
+                                questions=qs,
+                                created_by=user["id"],
+                                passing_percentage=float(db.get_setting("default_passing_score", "60")),
+                                visibility=vis,
+                                is_published=1,
+                            )
+                            st.success(f"Quiz created! Share link: `{ui.build_share_url(slug)}`")
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(str(exc))
+
+        st.subheader("Quizzes Created by You")
+        mine = db.get_quizzes(creator_id=user["id"], include_private=True, include_unpublished=True, public_catalog_only=False)
+        _render_quiz_cards(mine, "u_mine")
+
+    elif picked == "Quiz History":
+        st.header("📜 My Quiz History")
         if not attempts:
-            st.info("You haven't completed any quizzes yet. Head to the Homepage or AI Quiz Generator to start!")
+            st.info("No quiz attempts recorded yet.")
         else:
-            hc1, hc2, hc3 = st.columns([2, 1, 1])
-            with hc1:
-                hist_search = st.text_input("Filter history by quiz title", key="hist_search")
-            with hc2:
-                min_score = st.slider("Minimum Score (%)", 0, 100, 0)
-            with hc3:
-                sort_by = st.selectbox("Sort By", ["Newest First", "Highest Score", "Fastest Time"])
+            h1, h2, h3 = st.columns([2, 1, 1])
+            with h1:
+                h_q = st.text_input("Search attempt by quiz title")
+            with h2:
+                h_min = st.slider("Min Score %", 0, 100, 0)
+            with h3:
+                h_sort = st.selectbox("Sort", ["Newest", "Highest Score", "Fastest"])
 
-            filtered = [
-                a
-                for a in attempts
-                if hist_search.strip().lower() in a["quiz_title"].lower() and a["score_percentage"] >= min_score
-            ]
-            if sort_by == "Highest Score":
-                filtered.sort(key=lambda x: x["score_percentage"], reverse=True)
-            elif sort_by == "Fastest Time":
-                filtered.sort(key=lambda x: x["time_taken_seconds"])
+            rows = [a for a in attempts if h_q.strip().lower() in a["quiz_title"].lower() and a["score_percentage"] >= h_min]
+            if h_sort == "Highest Score":
+                rows.sort(key=lambda x: x["score_percentage"], reverse=True)
+            elif h_sort == "Fastest":
+                rows.sort(key=lambda x: x["time_taken_seconds"])
 
-            for att in filtered:
+            for att in rows:
                 mins, secs = divmod(att["time_taken_seconds"], 60)
-                dt_label = att["completed_at"][:16].replace("T", " ")
+                verdict = "Passed" if att.get("passed") else "Failed"
                 with st.expander(
-                    f"{att['quiz_title']} — {att['score_percentage']:.1f}% ({att['correct_answers']}/{att['total_questions']}) | {dt_label} UTC"
+                    f"{att['quiz_title']} — {att['score_percentage']:.1f}% ({verdict}) | {att['correct_answers']}/{att['total_questions']} | {mins}m {secs}s | {att['completed_at'][:16].replace('T', ' ')}"
                 ):
-                    m1, m2, m3, m4 = st.columns(4)
-                    m1.metric("Correct", att["correct_answers"])
-                    m2.metric("Incorrect", att["incorrect_answers"])
-                    m3.metric("Time Taken", f"{mins}m {secs}s")
-                    m4.metric("Points", f"+{att['points_earned']}")
-
-                    pdf_data = pdf_exporter.generate_attempt_report_pdf(att, user["username"])
+                    st.write(f"**Points Earned:** +{att['points_earned']} | **Timed Out:** {'Yes' if att['timed_out'] else 'No'}")
+                    pdf_bytes = pdf_exporter.generate_attempt_report_pdf(att, user["username"])
                     st.download_button(
-                        "📥 Download Attempt PDF Report",
-                        data=pdf_data,
-                        file_name=f"attempt_{att['id']}_{att['quiz_title'].lower().replace(' ', '_')}.pdf",
+                        "📥 Download Report PDF",
+                        data=pdf_bytes,
+                        file_name=f"history_{att['id']}.pdf",
                         mime="application/pdf",
-                        key=f"dl_att_{att['id']}",
+                        key=f"hist_pdf_{att['id']}",
                     )
+                    for i, item in enumerate(att["answers_snapshot"], 1):
+                        mark = "✅" if item["is_correct"] else "❌"
+                        st.markdown(f"**Q{i}. {item['question']}** {mark} — Yours: `{item['selected_answer']}` | Correct: `{item['correct_answer']}`\n\n_{item.get('explanation', '')}_")
 
-                    for idx, q_item in enumerate(att["answers_snapshot"], 1):
-                        icon = "✅" if q_item["is_correct"] else "❌"
-                        st.markdown(
-                            f"**Q{idx}. {q_item['question']}** {icon}\n"
-                            f"- Your Answer: `{q_item['selected_answer']}` | Correct: `{q_item['correct_answer']}`\n"
-                            f"- _{q_item.get('explanation', '')}_"
-                        )
-
-    with tab_badges:
-        if not badges:
-            st.info("Complete quizzes with high accuracy and speed to unlock achievement badges!")
+    elif picked == "Leaderboard":
+        st.header("🏆 Leaderboard")
+        period = st.radio("Period", ["All-Time", "Monthly", "Weekly"], horizontal=True)
+        lb = db.get_leaderboard(period=period)
+        if lb:
+            df_lb = pd.DataFrame(lb)[["username", "total_points", "quizzes_completed", "average_score", "badge_count"]]
+            df_lb.index = range(1, len(df_lb) + 1)
+            df_lb.columns = ["Username", "Points", "Completed", "Avg Score %", "Badges"]
+            st.dataframe(df_lb, use_container_width=True)
         else:
-            b_cols = st.columns(2)
-            for idx, b in enumerate(badges):
-                with b_cols[idx % 2]:
-                    st.markdown(
-                        f"""
-                        <div class="badge-card">
-                            <div style="font-weight:700;color:#FDE047;font-size:1.05rem;">🏅 {b['badge_title']}</div>
-                            <div style="color:#CBD5E1;font-size:0.88rem;margin-top:4px;">{b['badge_description']}</div>
-                            <div style="color:#64748B;font-size:0.75rem;margin-top:6px;">Unlocked: {b['awarded_at'][:10]}</div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
+            st.info("No leaderboard entries for this period yet.")
 
+    elif picked == "Achievements":
+        st.header("🏅 Achievements")
+        if not badges:
+            st.info("No badges earned yet. Complete quizzes and pass challenges to unlock badges.")
+        else:
+            for b in badges:
+                st.markdown(f"<div class='coralo-card'><h4>🏅 {b['badge_title']}</h4><p>{b['badge_description']}</p><small>Awarded: {b['awarded_at'][:10]}</small></div>", unsafe_allow_html=True)
 
-# ==================== PAGE 6: USER PROFILE MANAGEMENT ====================
-def render_profile_page() -> None:
-    if not user:
-        navigate_to("Login / Register")
-        return
-
-    st.title("👤 Profile Management")
-    col_av, col_form = st.columns([1, 2.5])
-    with col_av:
-        avatar = user.get("avatar_url") or f"https://api.dicebear.com/7.x/identicon/svg?seed={user['username']}"
-        st.image(avatar, width=140)
-        st.markdown(f"**@{user['username']}**")
-        st.caption(f"Role: {user['role'].upper()}")
-
-    with col_form:
-        with st.form("profile_update_form"):
-            full_name = st.text_input("Full Name", value=user.get("full_name", ""))
-            email = st.text_input("Email Address", value=user.get("email", ""))
-            avatar_url = st.text_input("Profile Picture URL (optional)", value=user.get("avatar_url", ""))
-            bio = st.text_area("Short Bio", value=user.get("bio", ""))
-            if st.form_submit_button("Save Profile Changes", type="primary"):
-                ok, msg = db.update_user_profile(user["id"], full_name, email, bio, avatar_url)
+    elif picked == "My Profile":
+        st.header("👤 My Profile")
+        with st.form("user_profile_form"):
+            fname = st.text_input("Full Name", value=user.get("full_name", ""))
+            email = st.text_input("Email", value=user.get("email", ""))
+            avatar = st.text_input("Profile Picture URL", value=user.get("avatar_url", ""))
+            bio = st.text_area("Bio", value=user.get("bio", ""))
+            if st.form_submit_button("Save Profile", type="primary"):
+                ok, msg = db.update_user_profile(user["id"], fname, email, bio, avatar)
                 if ok:
                     auth.refresh_current_user()
                     st.success(msg)
                 else:
                     st.error(msg)
 
+    elif picked == "Settings":
+        st.header("⚙️ Preferences")
+        render_theme_switcher()
 
-# ==================== PAGE 7: GLOBAL LEADERBOARD ====================
-def render_leaderboard_page() -> None:
-    st.title("🏆 Global Leaderboard")
-    period = st.radio("Ranking Period", ["All-Time", "Monthly", "Weekly"], horizontal=True)
-    rows = db.get_leaderboard(period=period, limit=50)
-
-    if not rows:
-        st.info(f"No quiz completions recorded for {period} yet.")
-        return
-
-    top3 = rows[:3]
-    medals = ["🥇 1st Place", "🥈 2nd Place", "🥉 3rd Place"]
-    cols = st.columns(len(top3))
-    for i, player in enumerate(top3):
-        with cols[i]:
-            ui.render_stat_card(
-                medals[i],
-                player["username"],
-                f"{player['total_points']:,} pts • {player['average_score']}% avg ({player['quizzes_completed']} quizzes)",
-            )
-
-    st.write("")
-    df = pd.DataFrame(rows)[["username", "total_points", "quizzes_completed", "average_score", "badge_count"]]
-    df.index = range(1, len(df) + 1)
-    df.columns = ["Username", "Total Points", "Quizzes Completed", "Average Score (%)", "Badges"]
-    st.dataframe(df, use_container_width=True)
+    ui.render_footer()
 
 
-# ==================== PAGE 8: ADMIN CONTROL PANEL ====================
-def render_admin_panel() -> None:
+# ==================== ADMIN DASHBOARD ====================
+def render_admin_dashboard() -> None:
     if not auth.is_admin():
-        st.error("Access Denied: Administrator privileges are required.")
-        return
+        st.error("Forbidden: Administrator access only.")
+        st.stop()
 
-    st.title("🛡️ Admin Control Panel")
+    admin_menu = [
+        "Overview",
+        "Manage Users",
+        "Manage Quizzes",
+        "Create Quiz",
+        "Quiz Categories",
+        "Quiz Attempts",
+        "Leaderboard Management",
+        "Reports & Analytics",
+        "Groq AI Settings",
+        "General Settings",
+        "Logout",
+    ]
+    with st.sidebar:
+        st.markdown("### 🛡️ Admin Console")
+        st.caption(f"Admin: **@{user['username']}**")
+        picked = st.radio("Admin Menu", admin_menu, index=admin_menu.index(st.session_state["admin_section"]))
+        st.divider()
+        render_theme_switcher()
+
+    if picked == "Logout":
+        auth.logout_session()
+        st.rerun()
+
+    st.session_state["admin_section"] = picked
     stats = db.get_platform_stats()
+    users_all = db.get_all_users()
+    quizzes_all = db.get_quizzes(include_private=True, include_unpublished=True, public_catalog_only=False)
+    attempts_all = db.get_all_attempts_admin(limit=300)
 
-    a1, a2, a3, a4, a5 = st.columns(5)
-    with a1:
-        ui.render_stat_card("Total Users", str(stats["total_users"]))
-    with a2:
-        ui.render_stat_card("Active Users", str(stats["active_users"]))
-    with a3:
-        ui.render_stat_card("Total Quizzes", str(stats["total_quizzes"]))
-    with a4:
-        ui.render_stat_card("Total Attempts", str(stats["total_attempts"]))
-    with a5:
-        ui.render_stat_card("Avg Score", f"{stats['average_score']}%")
+    if picked == "Overview":
+        st.markdown(
+            """
+            <div class="coralo-hero">
+                <div class="coralo-pill">ADMINISTRATION OVERVIEW</div>
+                <h1 style="margin:0 0 0.3rem 0;">Platform Control Center</h1>
+                <p style="margin:0;opacity:0.85;">Monitor users, quizzes, attempts, analytics, and AI configuration.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        c1, c2, c3, c4, c5 = st.columns(5)
+        with c1:
+            ui.render_metric_card("Total Users", str(stats["total_users"]))
+        with c2:
+            ui.render_metric_card("Active Users", str(stats["active_users"]))
+        with c3:
+            ui.render_metric_card("Total Quizzes", str(stats["total_quizzes"]))
+        with c4:
+            ui.render_metric_card("Total Attempts", str(stats["total_attempts"]))
+        with c5:
+            ui.render_metric_card("Avg Performance", f"{stats['average_score']}%")
 
-    st.write("")
-    t_users, t_quizzes, t_history, t_settings = st.tabs(
-        ["👥 Manage Users", "📚 Manage Quizzes", "📊 All User History", "⚙️ Leaderboard & Settings"]
-    )
+        g1, g2 = st.columns(2)
+        with g1:
+            st.subheader("📈 User Registration Growth")
+            if users_all:
+                df_u = pd.DataFrame(users_all)
+                df_u["Date"] = df_u["created_at"].str[:10]
+                st.bar_chart(df_u.groupby("Date").size(), height=220)
+        with g2:
+            st.subheader("📊 Quiz Performance Analytics")
+            if attempts_all:
+                df_a = pd.DataFrame(attempts_all)
+                st.line_chart(df_a.groupby("quiz_title")["score_percentage"].mean(), height=220)
+            else:
+                st.info("No quiz attempts yet.")
 
-    # 1. Manage Users
-    with t_users:
-        users_list = db.get_all_users()
+        r1, r2 = st.columns(2)
+        with r1:
+            st.subheader("🆕 Recently Registered Users")
+            for u in users_all[:6]:
+                st.markdown(f"- **{u['username']}** (`{u['email']}`) — Role: `{u['role']}`")
+        with r2:
+            st.subheader("🕒 Recent Quiz Activity")
+            for att in attempts_all[:6]:
+                st.markdown(f"- **{att['username']}** scored `{att['score_percentage']:.1f}%` on **{att['quiz_title']}**")
+
+    elif picked == "Manage Users":
+        st.header("👥 Manage Users")
         st.dataframe(
-            pd.DataFrame(users_list)[
-                ["id", "username", "email", "role", "is_active", "quizzes_completed", "total_points", "average_score"]
-            ],
+            pd.DataFrame(users_all)[["id", "username", "email", "full_name", "role", "is_active", "quizzes_completed", "total_points"]],
             use_container_width=True,
         )
-        st.markdown("#### Edit / Activate / Delete User")
-        user_map = {f"{u['id']} — {u['username']} ({u['role']})": u for u in users_list}
-        sel_u_label = st.selectbox("Select User", list(user_map.keys()))
-        target_u = user_map[sel_u_label]
+        u_map = {f"{u['id']} — {u['username']} ({u['role']})": u for u in users_all}
+        sel_key = st.selectbox("Select User", list(u_map.keys()))
+        target = u_map[sel_key]
 
-        with st.form("admin_edit_user_form"):
-            new_fname = st.text_input("Full Name", value=target_u["full_name"])
-            new_role = st.selectbox("Role", ["user", "admin"], index=0 if target_u["role"] == "user" else 1)
-            new_active = st.checkbox("Account Active", value=bool(target_u["is_active"]))
-            c_save, c_del = st.columns(2)
-            with c_save:
-                if st.form_submit_button("Update User", type="primary"):
-                    db.admin_update_user(target_u["id"], new_role, 1 if new_active else 0, new_fname)
+        with st.form("admin_user_form"):
+            fname = st.text_input("Full Name", value=target["full_name"])
+            role = st.selectbox("Role", ["user", "admin"], index=0 if target["role"] == "user" else 1)
+            active = st.checkbox("Active", value=bool(target["is_active"]))
+            b1, b2 = st.columns(2)
+            with b1:
+                if st.form_submit_button("Save User", type="primary"):
+                    db.admin_update_user(target["id"], role, 1 if active else 0, fname)
                     st.success("User updated.")
                     st.rerun()
-            with c_del:
+            with b2:
                 if st.form_submit_button("Delete User"):
-                    if target_u["id"] == user["id"]:
-                        st.error("You cannot delete your own active admin account.")
+                    if target["id"] == user["id"]:
+                        st.error("Cannot delete your own logged-in admin account.")
                     else:
-                        db.admin_delete_user(target_u["id"])
+                        db.admin_delete_user(target["id"])
                         st.warning("User deleted.")
                         st.rerun()
 
-    # 2. Manage Quizzes
-    with t_quizzes:
-        quizzes_all = db.get_quizzes(include_private=True)
-        if quizzes_all:
+    elif picked == "Manage Quizzes":
+        st.header("📚 Manage Quizzes & Share Links")
+        if not quizzes_all:
+            st.info("No quizzes exist yet.")
+            return
+
+        q_map = {f"{q['id']} — {q['title']} [{q['visibility']} | {'Published' if q['is_published'] else 'Draft'}]": q for q in quizzes_all}
+        sel_q = st.selectbox("Select Quiz to Edit", list(q_map.keys()))
+        full_q = db.get_quiz_with_questions_by_id(q_map[sel_q]["id"])
+        if not full_q:
+            return
+
+        share_url = ui.build_share_url(full_q["share_slug"])
+        st.markdown("**Permanent Shareable Link:**")
+        st.code(share_url, language="text")
+
+        with st.form("admin_edit_quiz_full"):
+            title = st.text_input("Title", value=full_q["title"])
+            desc = st.text_area("Description", value=full_q["description"])
+            c1, c2, c3, c4 = st.columns(4)
+            with c1:
+                cats = db.get_category_names()
+                cat = st.selectbox("Category", cats, index=cats.index(full_q["category"]) if full_q["category"] in cats else 0)
+            with c2:
+                diff = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"], index=["Easy", "Medium", "Hard"].index(full_q["difficulty"]))
+            with c3:
+                dur = st.number_input("Duration (seconds)", 30, 7200, int(full_q["time_limit_seconds"]))
+            with c4:
+                pass_pct = st.number_input("Passing %", 0.0, 100.0, float(full_q["passing_percentage"]))
+
+            v1, v2, v3 = st.columns(3)
+            with v1:
+                vis = st.selectbox("Visibility", ["Public", "Unlisted", "Private"], index=["Public", "Unlisted", "Private"].index(full_q["visibility"]))
+            with v2:
+                pub = st.checkbox("Published", value=bool(full_q["is_published"]))
+            with v3:
+                feat = st.checkbox("Featured", value=bool(full_q["is_featured"]))
+
+            st.markdown("#### Edit Questions & Answers")
+            edited_questions = []
+            for idx, q_item in enumerate(full_q["questions"]):
+                with st.expander(f"Question {idx + 1}: {q_item['question'][:60]}"):
+                    q_txt = st.text_input("Question Text", value=q_item["question"], key=f"eq_t_{full_q['id']}_{idx}")
+                    opts = [
+                        st.text_input(f"Option {o_i + 1}", value=q_item["options"][o_i], key=f"eq_o_{full_q['id']}_{idx}_{o_i}")
+                        for o_i in range(4)
+                    ]
+                    ans_idx = opts.index(q_item["answer"]) if q_item["answer"] in opts else 0
+                    ans_val = st.selectbox("Correct Answer", opts, index=min(ans_idx, 3), key=f"eq_a_{full_q['id']}_{idx}")
+                    exp_val = st.text_input("Explanation", value=q_item.get("explanation", ""), key=f"eq_e_{full_q['id']}_{idx}")
+                    edited_questions.append({"question": q_txt, "options": opts, "answer": ans_val, "explanation": exp_val})
+
+            s1, s2 = st.columns(2)
+            with s1:
+                if st.form_submit_button("Save Quiz Changes", type="primary"):
+                    db.update_quiz_full(
+                        quiz_id=full_q["id"],
+                        title=title,
+                        description=desc,
+                        category=cat,
+                        difficulty=diff,
+                        time_limit_seconds=int(dur),
+                        passing_percentage=float(pass_pct),
+                        visibility=vis,
+                        is_published=1 if pub else 0,
+                        is_featured=1 if feat else 0,
+                        questions=edited_questions,
+                    )
+                    st.success("Quiz updated with share link preserved.")
+                    st.rerun()
+            with s2:
+                if st.form_submit_button("Delete Quiz"):
+                    db.delete_quiz(full_q["id"])
+                    st.warning("Quiz deleted.")
+                    st.rerun()
+
+    elif picked == "Create Quiz":
+        st.header("✨ Create Quiz with Groq AI")
+        with st.form("admin_create_ai_quiz"):
+            topic = st.text_input("Quiz Topic", placeholder="e.g., Cloud Architecture, Operating Systems, Biology")
+            desc = st.text_input("Description (optional)", placeholder="Short quiz overview")
+            c1, c2, c3, c4 = st.columns(4)
+            with c1:
+                count = st.slider("Questions", 1, 15, 5)
+            with c2:
+                diff = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"], index=1)
+            with c3:
+                cat = st.selectbox("Category", db.get_category_names() or ["General Knowledge"])
+            with c4:
+                vis = st.selectbox("Visibility", ["Public", "Unlisted", "Private"])
+            t1, t2, t3 = st.columns(3)
+            with t1:
+                dur_s = st.number_input("Duration (seconds)", 30, 7200, int(db.get_setting("default_time_limit", "300")))
+            with t2:
+                pass_p = st.number_input("Passing %", 0.0, 100.0, float(db.get_setting("default_passing_score", "60")))
+            with t3:
+                pub_now = st.checkbox("Publish Immediately", value=True)
+
+            if st.form_submit_button("Generate & Save Quiz", type="primary"):
+                if not topic.strip():
+                    st.warning("Enter a topic.")
+                else:
+                    with st.spinner("Generating via Groq AI..."):
+                        try:
+                            qs = quiz_engine.generate_ai_quiz(topic.strip(), count, diff)
+                            _, slug = db.save_quiz_to_db(
+                                title=f"{topic.strip().title()} Quiz",
+                                description=desc.strip() or f"{diff} quiz covering {topic.strip()}.",
+                                category=cat,
+                                difficulty=diff,
+                                time_limit_seconds=int(dur_s),
+                                questions=qs,
+                                created_by=user["id"],
+                                passing_percentage=float(pass_p),
+                                visibility=vis,
+                                is_published=1 if pub_now else 0,
+                            )
+                            st.success(f"Quiz saved! Shareable URL: `{ui.build_share_url(slug)}`")
+                        except Exception as exc:
+                            st.error(str(exc))
+
+    elif picked == "Quiz Categories":
+        st.header("🏷️ Quiz Categories")
+        cats_det = db.get_categories_detailed()
+        if cats_det:
+            st.dataframe(pd.DataFrame(cats_det)[["id", "name", "description", "quiz_count"]], use_container_width=True)
+        with st.form("add_cat_form"):
+            cname = st.text_input("New Category Name")
+            cdesc = st.text_input("Description")
+            if st.form_submit_button("Add Category", type="primary"):
+                ok, msg = db.add_category(cname, cdesc)
+                if ok:
+                    st.success(msg)
+                    st.rerun()
+                else:
+                    st.error(msg)
+
+    elif picked == "Quiz Attempts":
+        st.header("📝 All Quiz Attempts & User Results")
+        if attempts_all:
             st.dataframe(
-                pd.DataFrame(quizzes_all)[
-                    ["id", "title", "category", "difficulty", "time_limit_seconds", "question_count", "attempt_count", "is_featured", "is_public"]
+                pd.DataFrame(attempts_all)[
+                    ["id", "username", "quiz_title", "score_percentage", "passed", "correct_answers", "total_questions", "points_earned", "time_taken_seconds", "completed_at"]
                 ],
                 use_container_width=True,
             )
-            q_map = {f"{q['id']} — {q['title']}": q for q in quizzes_all}
-            sel_q_label = st.selectbox("Select Quiz to Configure", list(q_map.keys()))
-            target_q = q_map[sel_q_label]
-
-            with st.form("admin_edit_quiz_form"):
-                q_title = st.text_input("Quiz Title", value=target_q["title"])
-                qc1, qc2, qc3 = st.columns(3)
-                with qc1:
-                    q_cat = st.text_input("Category", value=target_q["category"])
-                with qc2:
-                    q_diff = st.selectbox(
-                        "Difficulty",
-                        ["Easy", "Medium", "Hard"],
-                        index=["Easy", "Medium", "Hard"].index(target_q["difficulty"]),
-                    )
-                with qc3:
-                    q_time = st.number_input(
-                        "Time Limit (seconds)",
-                        min_value=30,
-                        max_value=7200,
-                        value=int(target_q["time_limit_seconds"]),
-                    )
-                q_feat = st.checkbox("Featured on Homepage", value=bool(target_q["is_featured"]))
-                q_pub = st.checkbox("Publicly Visible", value=bool(target_q["is_public"]))
-
-                b_upd, b_rem = st.columns(2)
-                with b_upd:
-                    if st.form_submit_button("Save Quiz Settings", type="primary"):
-                        db.update_quiz_metadata(
-                            target_q["id"],
-                            q_title,
-                            q_cat,
-                            q_diff,
-                            int(q_time),
-                            1 if q_feat else 0,
-                            1 if q_pub else 0,
-                        )
-                        st.success("Quiz updated.")
-                        st.rerun()
-                with b_rem:
-                    if st.form_submit_button("Delete Quiz"):
-                        db.delete_quiz(target_q["id"])
-                        st.warning("Quiz deleted.")
-                        st.rerun()
-
-    # 3. All User Quiz History
-    with t_history:
-        all_att = db.get_all_attempts_admin(limit=200)
-        if all_att:
-            df_att = pd.DataFrame(all_att)[
-                ["id", "username", "quiz_title", "score_percentage", "correct_answers", "total_questions", "points_earned", "time_taken_seconds", "completed_at"]
-            ]
-            st.dataframe(df_att, use_container_width=True)
         else:
-            st.info("No quiz attempts recorded yet.")
+            st.info("No attempts recorded yet.")
 
-    # 4. Platform & Leaderboard Settings
-    with t_settings:
-        with st.form("platform_settings_form"):
-            def_tl = st.number_input(
-                "Default Quiz Timer (seconds)",
-                min_value=30,
-                max_value=7200,
-                value=int(db.get_setting("default_time_limit", "300")),
+    elif picked == "Leaderboard Management":
+        st.header("🏆 Leaderboard Management")
+        period = st.radio("View Period", ["All-Time", "Monthly", "Weekly"], horizontal=True)
+        lb = db.get_leaderboard(period=period)
+        if lb:
+            st.dataframe(pd.DataFrame(lb), use_container_width=True)
+        if st.button("🔄 Reset Leaderboard Scores"):
+            db.reset_leaderboard_scores()
+            st.warning("Leaderboard scores reset.")
+            st.rerun()
+
+    elif picked == "Reports & Analytics":
+        st.header("📈 Reports & Analytics")
+        if attempts_all:
+            df_r = pd.DataFrame(attempts_all)
+            st.metric("Pass Rate (%)", f"{df_r['passed'].mean() * 100:.1f}%")
+            st.bar_chart(df_r.groupby("quiz_title")["id"].count(), height=240)
+            st.download_button(
+                "Export Attempts CSV",
+                data=df_r.drop(columns=["answers_snapshot_json"]).to_csv(index=False),
+                file_name="quiz_attempts_report.csv",
+                mime="text/csv",
             )
-            pts_c = st.number_input(
-                "Base Points per Correct Answer",
-                min_value=10,
-                max_value=1000,
-                value=int(db.get_setting("points_per_correct", "100")),
+        else:
+            st.info("No attempt data available for reporting.")
+
+    elif picked == "Groq AI Settings":
+        st.header("⚡ Groq AI Settings")
+        cfg = db.get_groq_settings()
+        st.info(f"Stored Key Status: `{quiz_engine.mask_api_key(cfg.get('api_key', ''))}` (Never exposed to regular users)")
+
+        with st.form("groq_settings_form"):
+            new_key = st.text_input(
+                "Groq API Key (leave unchanged to keep current key, or enter new key)",
+                value=cfg.get("api_key", ""),
+                type="password",
             )
-            spd_b = st.number_input(
-                "Max Speed Bonus Points",
-                min_value=0,
-                max_value=500,
-                value=int(db.get_setting("speed_bonus_max", "50")),
-            )
-            allow_reg = st.checkbox(
-                "Allow Public User Registration",
-                value=db.get_setting("allow_public_registration", "1") == "1",
-            )
-            if st.form_submit_button("Save Platform Settings", type="primary"):
+            models = quiz_engine.FREE_GROQ_MODELS
+            cur_model = cfg.get("model", models[0])
+            sel_model = st.selectbox("Model Selection", models, index=models.index(cur_model) if cur_model in models else 0)
+            temp = st.slider("Temperature", 0.0, 1.5, float(cfg.get("temperature", 0.4)), 0.1)
+            max_tok = st.number_input("Maximum Tokens", 256, 8192, int(cfg.get("max_tokens", 2048)), 128)
+            sys_p = st.text_area("AI Instructions / System Prompt", value=cfg.get("system_prompt", ""), height=100)
+
+            s_col, t_col = st.columns(2)
+            with s_col:
+                save_btn = st.form_submit_button("💾 Save Settings", type="primary")
+            with t_col:
+                test_btn = st.form_submit_button("🔌 Test API Connection")
+
+        if save_btn:
+            db.save_groq_settings(new_key, sel_model, temp, int(max_tok), sys_p)
+            st.success("Groq AI settings saved to database.")
+            st.rerun()
+
+        if test_btn:
+            with st.spinner("Testing Groq API connection..."):
+                ok, msg = quiz_engine.test_groq_connection(new_key, sel_model)
+                if ok:
+                    st.success(msg)
+                else:
+                    st.error(msg)
+
+    elif picked == "General Settings":
+        st.header("⚙️ General Platform Settings")
+        with st.form("gen_settings_form"):
+            pname = st.text_input("Platform Name", value=db.get_setting("platform_name", "CoralQuiz AI"))
+            base_url = st.text_input("Public Base URL (optional, e.g. https://yourapp.streamlit.app)", value=st.session_state.get("public_base_url", ""))
+            def_tl = st.number_input("Default Quiz Timer (seconds)", 30, 7200, int(db.get_setting("default_time_limit", "300")))
+            def_pass = st.number_input("Default Passing Score (%)", 0, 100, int(db.get_setting("default_passing_score", "60")))
+            pts_c = st.number_input("Points per Correct Answer", 10, 1000, int(db.get_setting("points_per_correct", "100")))
+            spd_b = st.number_input("Max Speed Bonus", 0, 500, int(db.get_setting("speed_bonus_max", "50")))
+            reg_on = st.checkbox("Allow Public Registration", value=db.get_setting("allow_public_registration", "1") == "1")
+            if st.form_submit_button("Save General Settings", type="primary"):
+                db.set_setting("platform_name", pname)
                 db.set_setting("default_time_limit", str(def_tl))
+                db.set_setting("default_passing_score", str(def_pass))
                 db.set_setting("points_per_correct", str(pts_c))
                 db.set_setting("speed_bonus_max", str(spd_b))
-                db.set_setting("allow_public_registration", "1" if allow_reg else "0")
-                st.success("Platform settings saved.")
+                db.set_setting("allow_public_registration", "1" if reg_on else "0")
+                st.session_state["public_base_url"] = base_url.strip()
+                st.success("General settings saved.")
 
-        st.divider()
-        st.markdown("#### Danger Zone")
-        if st.button("🔄 Reset All Leaderboard Points"):
-            db.reset_leaderboard_scores()
-            st.warning("All leaderboard scores have been reset to 0.")
+    ui.render_footer(db.get_setting("platform_name", "CoralQuiz AI"))
 
 
-# ==================== ROUTER DISPATCH ====================
-page = st.session_state["nav_page"]
+# ==================== TOP-LEVEL ROUTING & ROLE ENFORCEMENT ====================
+pending_slug = st.session_state.get("pending_quiz_slug")
 
-if page == "Home":
-    render_home_page()
-elif page == "AI Quiz Generator":
-    render_ai_generator_page()
-elif page == "Take Quiz":
-    render_take_quiz_page()
-elif page == "Login / Register":
-    render_auth_page()
-elif page == "My Dashboard & History":
-    render_user_dashboard_page()
-elif page == "Profile Settings":
-    render_profile_page()
-elif page == "Leaderboard":
-    render_leaderboard_page()
-elif page == "Admin Panel":
-    render_admin_panel()
+if pending_slug and not st.session_state.get("active_quiz"):
+    render_shared_quiz_gate(pending_slug)
+elif not user:
+    render_auth_screen()
+elif st.session_state.get("active_quiz"):
+    render_active_quiz_runner()
+elif user["role"] == "admin":
+    render_admin_dashboard()
+else:
+    render_user_dashboard()

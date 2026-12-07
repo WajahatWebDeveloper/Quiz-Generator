@@ -2,60 +2,50 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 
-def inject_clarvo_theme(mode: str = "light") -> None:
-    is_dark = mode == "dark"
-
-    bg_app = "#0B0F19" if is_dark else "#F4F6FB"
-    bg_sidebar = "#101626" if is_dark else "#FFFFFF"
-    bg_card = "#151E33" if is_dark else "#FFFFFF"
-    bg_card_hover = "#1B2642" if is_dark else "#F8FAFC"
-    bg_pill_idle = "rgba(148, 163, 184, 0.08)" if is_dark else "#F1F5F9"
-    text_main = "#F8FAFC" if is_dark else "#0F172A"
-    text_muted = "#94A3B8" if is_dark else "#64748B"
-    border_col = "rgba(148, 163, 184, 0.16)" if is_dark else "#E2E8F0"
-    shadow_col = "0 12px 30px rgba(0, 0, 0, 0.35)" if is_dark else "0 6px 20px rgba(15, 23, 42, 0.04)"
-
+def inject_clarvo_dark_theme() -> None:
     st.markdown(
-        f"""
+        """
         <style>
-        .stApp {{
-            background-color: {bg_app};
-            color: {text_main};
+        .stApp {
+            background: radial-gradient(circle at 15% 0%, #1A2342 0%, #0B0F19 48%, #070A12 100%);
+            color: #F8FAFC;
             font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }}
+        }
 
-        [data-testid="stSidebar"] {{
-            background-color: {bg_sidebar};
-            border-right: 1px solid {border_col};
-        }}
+        [data-testid="stSidebar"] {
+            background-color: #0E1424;
+            border-right: 1px solid rgba(148, 163, 184, 0.16);
+        }
 
-        [data-testid="stSidebar"] .stRadio > div[role="radiogroup"] {{
+        [data-testid="stSidebar"] .stRadio > div[role="radiogroup"] {
             gap: 6px;
-        }}
+        }
 
-        [data-testid="stSidebar"] .stRadio > div[role="radiogroup"] > label {{
+        [data-testid="stSidebar"] .stRadio > div[role="radiogroup"] > label {
             border-radius: 12px;
             padding: 8px 14px;
             margin: 0;
+            color: #CBD5E1;
             transition: all 0.16s ease;
             border: 1px solid transparent;
-        }}
+        }
 
-        [data-testid="stSidebar"] .stRadio > div[role="radiogroup"] > label:hover {{
-            background-color: {bg_pill_idle};
-            border-color: {border_col};
-        }}
+        [data-testid="stSidebar"] .stRadio > div[role="radiogroup"] > label:hover {
+            background-color: rgba(99, 102, 241, 0.14);
+            border-color: rgba(99, 102, 241, 0.35);
+            color: #FFFFFF;
+        }
 
-        .clarvo-brand-card {{
+        .clarvo-brand-card {
             display: flex;
             align-items: center;
             gap: 12px;
             padding: 6px 4px 12px 4px;
-            border-bottom: 1px solid {border_col};
-            margin-bottom: 12px;
-        }}
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            margin-bottom: 10px;
+        }
 
-        .clarvo-brand-icon {{
+        .clarvo-brand-icon {
             width: 38px;
             height: 38px;
             border-radius: 11px;
@@ -66,141 +56,146 @@ def inject_clarvo_theme(mode: str = "light") -> None:
             color: #FFFFFF;
             font-weight: 800;
             font-size: 18px;
-            box-shadow: 0 6px 14px rgba(79, 70, 229, 0.3);
-        }}
+            box-shadow: 0 6px 16px rgba(79, 70, 229, 0.38);
+        }
 
-        .clarvo-status-row {{
+        .clarvo-status-row {
             display: flex;
             align-items: center;
             gap: 7px;
             font-size: 0.78rem;
-            color: {text_muted};
+            color: #94A3B8;
             margin-bottom: 12px;
             padding-left: 4px;
-        }}
+        }
 
-        .clarvo-dot-green {{
+        .clarvo-dot-green {
             width: 8px;
             height: 8px;
             border-radius: 50%;
             background-color: #10B981;
             display: inline-block;
-        }}
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
+        }
 
-        .clarvo-header-banner {{
-            background: {bg_card};
-            border: 1px solid {border_col};
-            border-radius: 16px;
-            padding: 1.4rem 1.6rem;
-            margin-bottom: 1.2rem;
-            box-shadow: {shadow_col};
-        }}
+        .clarvo-header-banner {
+            background: linear-gradient(130deg, rgba(79, 70, 229, 0.22) 0%, rgba(20, 28, 50, 0.92) 55%, rgba(16, 185, 129, 0.10) 100%);
+            border: 1px solid rgba(99, 102, 241, 0.35);
+            border-radius: 18px;
+            padding: 1.5rem 1.75rem;
+            margin-bottom: 1.25rem;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+        }
 
-        .clarvo-tag {{
+        .clarvo-tag {
             display: inline-block;
-            padding: 3px 10px;
+            padding: 3px 11px;
             border-radius: 999px;
             font-size: 0.72rem;
             font-weight: 700;
-            background: rgba(79, 70, 229, 0.12);
-            color: {"#A5B4FC" if is_dark else "#4F46E5"};
-            margin-bottom: 0.45rem;
-        }}
+            letter-spacing: 0.04em;
+            background: rgba(99, 102, 241, 0.22);
+            color: #C7D2FE;
+            border: 1px solid rgba(99, 102, 241, 0.4);
+            margin-bottom: 0.5rem;
+        }
 
-        .clarvo-card {{
-            background: {bg_card};
-            border: 1px solid {border_col};
+        .clarvo-card {
+            background: #141C32;
+            border: 1px solid rgba(148, 163, 184, 0.16);
             border-radius: 16px;
             padding: 1.15rem 1.25rem;
-            box-shadow: {shadow_col};
-            transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+            transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
             margin-bottom: 0.75rem;
-        }}
+        }
 
-        .clarvo-card:hover {{
+        .clarvo-card:hover {
             transform: translateY(-2px);
-            background: {bg_card_hover};
-            border-color: #4F46E5;
-        }}
+            background: #1A2440;
+            border-color: rgba(99, 102, 241, 0.58);
+        }
 
-        .clarvo-metric-label {{
+        .clarvo-metric-label {
             font-size: 0.75rem;
-            font-weight: 600;
-            color: {text_muted};
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94A3B8;
             margin-bottom: 0.25rem;
-        }}
+        }
 
-        .clarvo-metric-val {{
-            font-size: 1.6rem;
+        .clarvo-metric-val {
+            font-size: 1.65rem;
             font-weight: 800;
-            color: {text_main};
+            color: #F8FAFC;
             line-height: 1.15;
-        }}
+        }
 
-        .clarvo-metric-sub {{
+        .clarvo-metric-sub {
             font-size: 0.76rem;
             font-weight: 600;
-            color: #10B981;
+            color: #34D399;
             margin-top: 0.3rem;
-        }}
+        }
 
-        .clarvo-goal-card {{
+        .clarvo-goal-card {
             background: #111629;
-            border: 1px solid rgba(148, 163, 184, 0.18);
+            border: 1px solid rgba(148, 163, 184, 0.2);
             border-radius: 16px;
             padding: 14px 16px;
             color: #F8FAFC;
             margin-top: 10px;
-        }}
+        }
 
-        .clarvo-goal-track {{
+        .clarvo-goal-track {
             width: 100%;
             height: 6px;
             border-radius: 999px;
             background: rgba(255, 255, 255, 0.12);
             overflow: hidden;
             margin-top: 10px;
-        }}
+        }
 
-        .clarvo-goal-fill {{
+        .clarvo-goal-fill {
             height: 100%;
             border-radius: 999px;
             background: linear-gradient(90deg, #4F46E5 0%, #38BDF8 55%, #10B981 100%);
-        }}
+        }
 
-        .diff-badge {{
+        .diff-badge {
             display: inline-block;
             padding: 2px 9px;
             border-radius: 999px;
             font-size: 0.72rem;
             font-weight: 700;
-        }}
-        .diff-easy {{ background: rgba(16,185,129,0.14); color: #059669; }}
-        .diff-medium {{ background: rgba(245,158,11,0.14); color: #D97706; }}
-        .diff-hard {{ background: rgba(239,68,68,0.14); color: #DC2626; }}
+        }
+        .diff-easy { background: rgba(16,185,129,0.16); color: #6EE7B7; border: 1px solid rgba(16,185,129,0.35); }
+        .diff-medium { background: rgba(245,158,11,0.16); color: #FCD34D; border: 1px solid rgba(245,158,11,0.35); }
+        .diff-hard { background: rgba(239,68,68,0.16); color: #FCA5A5; border: 1px solid rgba(239,68,68,0.35); }
 
-        .clarvo-footer {{
+        .clarvo-footer {
             margin-top: 2.5rem;
             padding-top: 1rem;
-            border-top: 1px solid {border_col};
-            color: {text_muted};
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+            color: #64748B;
             font-size: 0.82rem;
             text-align: center;
-        }}
+        }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
 
-def render_clarvo_sidebar_header(brand_name: str = "Clarvo", subtitle: str = "Quiz Studio · Active") -> None:
+def render_clarvo_sidebar_header(brand_name: str = "Clarvo", subtitle: str = "Quiz Studio · Dark Mode") -> None:
     st.markdown(
         f"""
         <div class="clarvo-brand-card">
             <div class="clarvo-brand-icon">◎</div>
             <div>
-                <div style="font-weight:800;font-size:1.1rem;line-height:1.1;">{brand_name}</div>
-                <div style="font-size:0.72rem;opacity:0.65;">AI Quiz Workspace</div>
+                <div style="font-weight:800;font-size:1.1rem;line-height:1.1;color:#F8FAFC;">{brand_name}</div>
+                <div style="font-size:0.72rem;color:#94A3B8;">AI Quiz Workspace</div>
             </div>
         </div>
         <div class="clarvo-status-row">
@@ -257,7 +252,7 @@ def render_live_timer(remaining_seconds: int, total_seconds: int) -> None:
         <div id="clarvo-timer" style="
             font-family: Inter, system-ui, -apple-system, sans-serif;
             background: #111629;
-            border: 1px solid rgba(79, 70, 229, 0.5);
+            border: 1px solid rgba(99, 102, 241, 0.5);
             border-radius: 14px;
             padding: 12px 18px;
             display: flex;

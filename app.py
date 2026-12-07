@@ -105,7 +105,7 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
     st.markdown(
         f"""
         <div class="clarvo-header-banner">
-            <div class="clarvo-tag">AUTHENTICATION REQUIRED &bull; DARK WORKSPACE</div>
+            <div class="clarvo-tag">AUTHENTICATION REQUIRED &bull; CLARVO DARK</div>
             <h1 style="margin:0 0 0.4rem 0;">{platform_name}</h1>
             <p style="margin:0;color:#CBD5E1;">
                 Sign in or create an account to access your personalized quiz workspace, take timed AI quizzes,
@@ -385,27 +385,33 @@ def render_user_dashboard() -> None:
     best_score = round(max((a["score_percentage"] for a in attempts), default=0.0), 1)
     total_points = sum(a["points_earned"] for a in attempts)
 
-    user_menu = [
-        "Overview",
-        "Explore Quizzes",
-        "My Quizzes",
-        "Quiz History",
-        "Leaderboard",
-        "Achievements",
-        "My Profile",
-        "Settings",
-        "Logout",
+    user_menu_items = [
+        ("⊞", "Overview"),
+        ("🔎", "Explore Quizzes"),
+        ("✨", "My Quizzes"),
+        ("📜", "Quiz History"),
+        ("🏆", "Leaderboard"),
+        ("🏅", "Achievements"),
+        ("👤", "My Profile"),
+        ("⚙️", "Settings"),
+        ("↪", "Logout"),
     ]
     with st.sidebar:
-        ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · Learner")
-        picked = st.radio("Navigation", user_menu, index=user_menu.index(st.session_state["user_section"]))
-        ui.render_clarvo_goal_card("Mastery goal", total_points, 2000)
+        ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · User")
+        picked = ui.render_clarvo_nav_menu(
+            user_menu_items,
+            active_key=st.session_state["user_section"],
+            key_prefix="u_nav",
+        )
+        ui.render_clarvo_goal_card("Mastery goal", total_points, 2000, unit="pts")
 
     if picked == "Logout":
         auth.logout_session()
         st.rerun()
 
-    st.session_state["user_section"] = picked
+    if picked != st.session_state["user_section"]:
+        st.session_state["user_section"] = picked
+        st.rerun()
 
     if picked == "Overview":
         st.markdown(
@@ -611,29 +617,35 @@ def render_admin_dashboard() -> None:
     quizzes_all = db.get_quizzes(include_private=True, include_unpublished=True, public_catalog_only=False)
     attempts_all = db.get_all_attempts_admin(limit=300)
 
-    admin_menu = [
-        "Overview",
-        "Manage Users",
-        "Manage Quizzes",
-        "Create Quiz",
-        "Quiz Categories",
-        "Quiz Attempts",
-        "Leaderboard Management",
-        "Reports & Analytics",
-        "Groq AI Settings",
-        "General Settings",
-        "Logout",
+    admin_menu_items = [
+        ("⊞", "Overview"),
+        ("👥", "Manage Users"),
+        ("📚", "Manage Quizzes"),
+        ("✨", "Create Quiz"),
+        ("🏷️", "Quiz Categories"),
+        ("📝", "Quiz Attempts"),
+        ("🏆", "Leaderboard Management"),
+        ("📊", "Reports & Analytics"),
+        ("⚡", "Groq AI Settings"),
+        ("⚙️", "General Settings"),
+        ("↪", "Logout"),
     ]
     with st.sidebar:
         ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · Admin")
-        picked = st.radio("Navigation", admin_menu, index=admin_menu.index(st.session_state["admin_section"]))
-        ui.render_clarvo_goal_card("Attempt target", stats["total_attempts"], 100)
+        picked = ui.render_clarvo_nav_menu(
+            admin_menu_items,
+            active_key=st.session_state["admin_section"],
+            key_prefix="a_nav",
+        )
+        ui.render_clarvo_goal_card("Attempt target", stats["total_attempts"], 100, unit="pts")
 
     if picked == "Logout":
         auth.logout_session()
         st.rerun()
 
-    st.session_state["admin_section"] = picked
+    if picked != st.session_state["admin_section"]:
+        st.session_state["admin_section"] = picked
+        st.rerun()
 
     if picked == "Overview":
         st.markdown(

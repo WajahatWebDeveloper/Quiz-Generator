@@ -10,7 +10,6 @@ import database as db
 
 
 def hash_password(password: str, salt: Optional[str] = None) -> str:
-    """Hash a password using PBKDF2-HMAC-SHA256 with a 16-byte random salt."""
     if salt is None:
         salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 200_000)
@@ -18,7 +17,6 @@ def hash_password(password: str, salt: Optional[str] = None) -> str:
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
-    """Constant-time verification of a password against a stored PBKDF2 hash."""
     try:
         salt, hex_digest = stored_hash.split("$", 1)
         candidate = hash_password(password, salt).split("$", 1)[1]
@@ -43,8 +41,7 @@ def register_user(username: str, email: str, password: str, full_name: str = "")
     ok, msg = validate_registration_inputs(username, email, password)
     if not ok:
         return False, msg
-    pw_hash = hash_password(password)
-    return db.create_user(username, email, pw_hash, full_name)
+    return db.create_user(username, email, hash_password(password), full_name)
 
 
 def authenticate_user(identifier: str, password: str) -> tuple[bool, str, Optional[dict[str, Any]]]:
@@ -68,49 +65,58 @@ def login_session(user: dict[str, Any]) -> None:
         "role": user["role"],
         "avatar_url": user["avatar_url"],
         "bio": user["bio"],
+        "theme_pref": user.get("theme_pref") or "dark",
     }
+    st.session_state["theme_mode"] = user.get("theme_pref") or "dark"
 
 
 def refresh_current_user() -> Optional[dict[str, Any]]:
-    user = st.session_state.get("current_user")
-    if not user:
+    sess_user = st.session_state.get("current_user")
+    if not st.session_state.get("authenticated") or not sess_user:
         return None
-    fresh = db.get_user_by_id(user["id"])
+    fresh = db.get_user_by_id(sess_user["id"])
     if not fresh or not fresh["is_active"]:
         logout_session()
         return None
-    login_session(fresh)
+    st.session_state["current_user"] = {
+        "id": fresh["id"],
+        "username": fresh["username"],
+        "email": fresh["email"],
+        "full_name": fresh["full_name"],
+        "role": fresh["role"],
+        "avatar_url": fresh["avatar_url"],
+        "bio": fresh["bio"],
+        "theme_pref": fresh.get("theme_pref") or "dark",
+    }
     return st.session_state["current_user"]
 
 
 def logout_session() -> None:
     st.session_state["authenticated"] = False
     st.session_state["current_user"] = None
+    st.session_state["active_quiz"] = None
+    st.session_state["last_result"] = None
 
 
 def current_user() -> Optional[dict[str, Any]]:
-    if st.session_state.get("authenticated") and st.session_state.get("current_user"):
-        return st.session_state["current_user"]
-    return None
+    return refresh_current_user()
 
 
 def is_admin() -> bool:
-    user = current_user()
-    return bool(user and user.get("role") == "admin")
+    u = current_user()
+    return bool(u and u.get("role") == "admin")
 
 
 def initiate_password_reset(email: str) -> tuple[bool, str]:
     token = secrets.token_hex(4).upper()
-    updated = db.set_reset_token(email, token)
-    if not updated:
-        return False, "No account found with that email address."
-    return True, token
+    if db.set_reset_token(email, token):
+        return True, token
+    return False, "No account found with that email address."
 
 
 def complete_password_reset(email: str, token: str, new_password: str) -> tuple[bool, str]:
     if len(new_password) < 6:
         return False, "New password must be at least 6 characters long."
-    new_hash = hash_password(new_password)
-    if db.reset_password_with_token(email, token, new_hash):
-        return True, "Password updated! You can now log in with your new password."
+    if db.reset_password_with_token(email, token, hash_password(new_password)):
+        return True, "Password updated! You can now sign in."
     return False, "Invalid email or recovery token."

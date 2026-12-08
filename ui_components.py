@@ -264,16 +264,36 @@ def inject_clarvo_light_theme() -> None:
         color: #121127 !important;
         -webkit-text-fill-color: #121127 !important;
     }
-    .clarvo-goal-card {
-        background: #141229;
-        border: 1px solid #262346;
-        border-radius: 18px;
-        padding: 16px 18px;
+    [data-testid="stSidebar"] .clarvo-goal-card, [data-testid="stSidebar"] .clarvo-goal-card div, [data-testid="stSidebar"] .clarvo-goal-card span, [data-testid="stSidebar"] .clarvo-goal-card i {
         color: #FFFFFF !important;
-        margin-top: 16px;
-        box-shadow: 0 12px 26px rgba(20, 18, 41, 0.18);
+        -webkit-text-fill-color: #FFFFFF !important;
     }
-    .clarvo-goal-track {
+    [data-testid="stSidebar"] .clarvo-goal-card {
+        background: #141229 !important;
+        border: 1px solid #262346 !important;
+        border-radius: 18px !important;
+        padding: 16px 18px !important;
+        margin-top: 16px !important;
+        box-shadow: 0 12px 26px rgba(20, 18, 41, 0.18) !important;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-label {
+        font-size: 0.8rem !important;
+        color: #B7B5CC !important;
+        -webkit-text-fill-color: #B7B5CC !important;
+        font-weight: 600 !important;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-num {
+        font-size: 1.55rem !important;
+        font-weight: 800 !important;
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-target {
+        font-size: 0.82rem !important;
+        color: #9593AD !important;
+        -webkit-text-fill-color: #9593AD !important;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-track {
         width: 100%;
         height: 6px;
         border-radius: 999px;
@@ -281,7 +301,7 @@ def inject_clarvo_light_theme() -> None:
         overflow: hidden;
         margin-top: 12px;
     }
-    .clarvo-goal-fill {
+    [data-testid="stSidebar"] .clarvo-goal-fill {
         height: 100%;
         border-radius: 999px;
         background: linear-gradient(90deg, #5B3FD9 0%, #38BDF8 55%, #10B981 100%);
@@ -532,10 +552,10 @@ def render_clarvo_goal_card(
         _compact_html(
             f"""
             <div class="clarvo-goal-card">
-                <div style="font-size:0.8rem;color:#B7B5CC !important;-webkit-text-fill-color:#B7B5CC !important;font-weight:600;"><i class="fa-solid fa-bullseye" style="margin-right:6px;"></i>{label}</div>
+                <div class="clarvo-goal-label"><i class="fa-solid fa-bullseye" style="margin-right:7px;"></i>{label}</div>
                 <div style="margin-top:8px;">
-                    <span style="font-size:1.55rem;font-weight:800;color:#FFFFFF !important;-webkit-text-fill-color:#FFFFFF !important;">{current_val:,}</span>
-                    <span style="font-size:0.82rem;color:#9593AD !important;-webkit-text-fill-color:#9593AD !important;"> / {safe_target:,} {unit_suffix}</span>
+                    <span class="clarvo-goal-num">{current_val:,}</span>
+                    <span class="clarvo-goal-target"> / {safe_target:,} {unit_suffix}</span>
                 </div>
                 <div class="clarvo-goal-track">
                     <div class="clarvo-goal-fill" style="width:{pct}%;"></div>

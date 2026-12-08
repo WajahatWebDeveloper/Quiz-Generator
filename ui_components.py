@@ -574,13 +574,6 @@ def render_registration_growth_card(
     subtitle: str = "Account signups by period",
     pill_label: str = "Growth",
 ) -> None:
-    """
-    Renders a grouped pill-bar chart card matching the reference layout:
-    - Left header: title + subtitle
-    - Right pill: pill_label
-    - Horizontal gridlines + vertical capsule/pill bars per group
-    - Bottom legend with colored dots
-    """
     max_val = 1
     for g in groups:
         for s in series_meta:
@@ -588,7 +581,6 @@ def render_registration_growth_card(
             if v > max_val:
                 max_val = v
 
-    # Round max_val up nicely for 4 grid ticks (0, 25%, 50%, 75%, 100%)
     if max_val <= 4:
         nice_max = 4
     elif max_val <= 10:
@@ -709,6 +701,160 @@ def render_registration_growth_card(
     """
 
     components.html(_compact_html(html_block), height=325)
+
+
+def render_performance_area_card(
+    points: list[dict],
+    title: str = "Quiz Performance Analytics",
+    subtitle: str = "Average score trend across quizzes",
+    pill_label: str = "Analytics",
+) -> None:
+    """
+    Renders a smooth area-line analytics card matching the reference layout:
+    - Left header: title + subtitle
+    - Right soft pill: pill_label
+    - Horizontal gridlines + smooth spline SVG with gradient stroke & area fill
+    - Bottom axis labels
+    """
+    if not points:
+        points = [
+            {"label": "Quiz 1", "value": 0.0},
+            {"label": "Quiz 2", "value": 0.0},
+            {"label": "Quiz 3", "value": 0.0},
+        ]
+
+    # Ensure at least 2 points for smooth curve rendering
+    if len(points) == 1:
+        points = [{"label": "Start", "value": points[0]["value"]}, points[0]]
+
+    max_v = max(float(p.get("value", 0) or 0) for p in points)
+    if max_v <= 0:
+        y_max = 100.0
+    elif max_v <= 50:
+        y_max = 50.0
+    else:
+        y_max = 100.0
+
+    y_ticks = [y_max, y_max * 0.75, y_max * 0.5, y_max * 0.25, 0.0]
+
+    def _fmt_y(val: float) -> str:
+        if float(val).is_integer():
+            return f"{int(val)}%"
+        return f"{val:.0f}%"
+
+    svg_w = 680
+    svg_h = 185
+    pad_l = 44
+    pad_r = 16
+    pad_t = 14
+    pad_b = 26
+    plot_w = svg_w - pad_l - pad_r
+    plot_h = svg_h - pad_t - pad_b
+
+    coords = []
+    n_pts = len(points)
+    for idx, p in enumerate(points):
+        val = max(0.0, min(y_max, float(p.get("value", 0) or 0)))
+        x = pad_l + (plot_w * (idx / max(1, n_pts - 1)))
+        y = pad_t + plot_h - ((val / max(1.0, y_max)) * plot_h)
+        coords.append((x, y, str(p.get("label", "")), val))
+
+    def _build_smooth_path(pts: list[tuple[float, float, str, float]]) -> str:
+        if len(pts) == 2:
+            x0, y0, _, _ = pts[0]
+            x1, y1, _, _ = pts[1]
+            cx = (x0 + x1) / 2.0
+            return f"M {x0:.1f} {y0:.1f} C {cx:.1f} {y0:.1f}, {cx:.1f} {y1:.1f}, {x1:.1f} {y1:.1f}"
+        d = [f"M {pts[0][0]:.1f} {pts[0][1]:.1f}"]
+        for i in range(len(pts) - 1):
+            p0 = pts[max(0, i - 1)]
+            p1 = pts[i]
+            p2 = pts[i + 1]
+            p3 = pts[min(len(pts) - 1, i + 2)]
+            cp1x = p1[0] + (p2[0] - p0[0]) / 6.0
+            cp1y = p1[1] + (p2[1] - p0[1]) / 6.0
+            cp2x = p2[0] - (p3[0] - p1[0]) / 6.0
+            cp2y = p2[1] - (p3[1] - p1[1]) / 6.0
+            d.append(f"C {cp1x:.1f} {cp1y:.1f}, {cp2x:.1f} {cp2y:.1f}, {p2[0]:.1f} {p2[1]:.1f}")
+        return " ".join(d)
+
+    line_d = _build_smooth_path(coords)
+    base_y = pad_t + plot_h
+    area_d = f"{line_d} L {coords[-1][0]:.1f} {base_y:.1f} L {coords[0][0]:.1f} {base_y:.1f} Z"
+
+    grid_svg = []
+    for tick in y_ticks:
+        ty = pad_t + plot_h - ((tick / max(1.0, y_max)) * plot_h)
+        grid_svg.append(
+            f'<line x1="{pad_l}" y1="{ty:.1f}" x2="{svg_w - pad_r}" y2="{ty:.1f}" stroke="#EFEFF6" stroke-width="1" />'
+            f'<text x="{pad_l - 8}" y="{ty + 3.5:.1f}" text-anchor="end" fill="#8E8CA6" font-size="10.5" font-weight="500">{_fmt_y(tick)}</text>'
+        )
+
+    # Show up to 6 clean evenly-spaced x labels
+    step = max(1, (n_pts + 5) // 6)
+    x_labels_svg = []
+    for idx in range(0, n_pts, step):
+        x, _, lbl, _ = coords[idx]
+        short_lbl = lbl[:12] + ("…" if len(lbl) > 12 else "")
+        x_labels_svg.append(
+            f'<text x="{x:.1f}" y="{svg_h - 6}" text-anchor="middle" fill="#6E6C88" font-size="10.5" font-weight="500">{short_lbl}</text>'
+        )
+    if (n_pts - 1) % step != 0:
+        x_last, _, lbl_last, _ = coords[-1]
+        short_last = lbl_last[:12] + ("…" if len(lbl_last) > 12 else "")
+        x_labels_svg.append(
+            f'<text x="{x_last:.1f}" y="{svg_h - 6}" text-anchor="middle" fill="#6E6C88" font-size="10.5" font-weight="500">{short_last}</text>'
+        )
+
+    html_block = f"""
+    <div style="
+        background:#FFFFFF;
+        border:1px solid #E6E4F2;
+        border-radius:20px;
+        padding:20px 22px 16px 22px;
+        box-shadow:0 8px 24px rgba(18,17,39,0.04);
+        font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+        margin-bottom:4px;
+    ">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;">
+            <div>
+                <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.25;">{title}</div>
+                <div style="font-size:12.5px;color:#7A7894;margin-top:3px;">{subtitle}</div>
+            </div>
+            <div style="
+                background:#F2EFFF;
+                border:1px solid #E2DCFF;
+                border-radius:10px;
+                padding:5px 12px;
+                font-size:12px;
+                font-weight:600;
+                color:#5B3FD9;
+                white-space:nowrap;
+            ">{pill_label}</div>
+        </div>
+
+        <svg viewBox="0 0 {svg_w} {svg_h}" style="width:100%;height:220px;display:block;overflow:visible;">
+            <defs>
+                <linearGradient id="clarvoStrokeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#1E1B3A" />
+                    <stop offset="52%" stop-color="#5445D6" />
+                    <stop offset="100%" stop-color="#2EC4B6" />
+                </linearGradient>
+                <linearGradient id="clarvoAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#6C63FF" stop-opacity="0.22" />
+                    <stop offset="65%" stop-color="#A5E8E0" stop-opacity="0.14" />
+                    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0" />
+                </linearGradient>
+            </defs>
+            {''.join(grid_svg)}
+            <path d="{area_d}" fill="url(#clarvoAreaGrad)" />
+            <path d="{line_d}" fill="none" stroke="url(#clarvoStrokeGrad)" stroke-width="2.6" stroke-linecap="round" />
+            {''.join(x_labels_svg)}
+        </svg>
+    </div>
+    """
+
+    components.html(_compact_html(html_block), height=305)
 
 
 def render_dashboard_header(

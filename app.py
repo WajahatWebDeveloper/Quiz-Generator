@@ -25,7 +25,7 @@ st.set_page_config(
 )
 
 db.init_db(seed_admin_hash=auth.hash_password("Admin@123"), default_groq_key=DEFAULT_GROQ_KEY)
-ui.inject_clarvo_dark_theme()
+ui.inject_clarvo_light_theme()
 
 st.session_state.setdefault("authenticated", False)
 st.session_state.setdefault("current_user", None)
@@ -61,8 +61,9 @@ def render_shared_quiz_gate(slug: str) -> None:
     st.markdown(
         """
         <div class="clarvo-header-banner">
-            <div class="clarvo-tag">SHARED QUIZ LINK</div>
-            <h2 style="margin:0;">Direct Quiz Access</h2>
+            <div class="clarvo-breadcrumb">Clarvo &rsaquo; Shared Quiz</div>
+            <div class="clarvo-tag">DIRECT QUIZ LINK</div>
+            <h2 style="margin:0;color:#121127;">Direct Quiz Access</h2>
         </div>
         """,
         unsafe_allow_html=True,
@@ -105,9 +106,10 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
     st.markdown(
         f"""
         <div class="clarvo-header-banner">
-            <div class="clarvo-tag">AUTHENTICATION REQUIRED &bull; CLARVO DARK</div>
-            <h1 style="margin:0 0 0.4rem 0;">{platform_name}</h1>
-            <p style="margin:0;color:#CBD5E1;">
+            <div class="clarvo-breadcrumb">Clarvo &rsaquo; Authentication</div>
+            <div class="clarvo-tag">CLARVO LIGHT WORKSPACE</div>
+            <h1 style="margin:0 0 0.35rem 0;color:#121127;">{platform_name}</h1>
+            <p style="margin:0;color:#64627E;">
                 Sign in or create an account to access your personalized quiz workspace, take timed AI quizzes,
                 track score history, and compete on the leaderboard.
             </p>
@@ -187,9 +189,10 @@ def render_active_quiz_runner() -> None:
     st.markdown(
         f"""
         <div class="clarvo-header-banner">
-            <div class="clarvo-tag">{quiz['category'].upper()} &bull; {quiz['difficulty'].upper()}</div>
-            <h2 style="margin:0 0 0.3rem 0;">{quiz['title']}</h2>
-            <p style="margin:0;color:#CBD5E1;">{quiz.get('description', '')}</p>
+            <div class="clarvo-breadcrumb">Clarvo &rsaquo; Active Quiz</div>
+            <div class="clarvo-tag">{quiz['category']} &bull; {quiz['difficulty']}</div>
+            <h2 style="margin:0 0 0.3rem 0;color:#121127;">{quiz['title']}</h2>
+            <p style="margin:0;color:#64627E;">{quiz.get('description', '')}</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -338,10 +341,10 @@ def _render_quiz_cards(quizzes: list[dict], key_ns: str) -> None:
                 f"""
                 <div class="clarvo-card">
                     <div class="clarvo-tag">{qz['category']} &bull; {qz['visibility']}</div>
-                    <h4 style="margin:0.2rem 0;color:#F8FAFC;">{qz['title']}</h4>
-                    <p style="font-size:0.88rem;color:#94A3B8;margin:0 0 0.65rem 0;">{qz.get('description') or 'Timed interactive quiz.'}</p>
+                    <h4 style="margin:0.2rem 0;color:#121127;">{qz['title']}</h4>
+                    <p style="font-size:0.88rem;color:#64627E;margin:0 0 0.65rem 0;">{qz.get('description') or 'Timed interactive quiz.'}</p>
                     {ui.difficulty_badge(qz['difficulty'])}
-                    <span style="font-size:0.8rem;color:#CBD5E1;margin-left:8px;">
+                    <span style="font-size:0.8rem;color:#4B4963;margin-left:8px;">
                         ❓ {qz['question_count']} Qs &bull; ⏱️ {mins}m &bull; 🎯 Pass {qz['passing_percentage']:.0f}%
                     </span>
                 </div>
@@ -417,57 +420,62 @@ def render_user_dashboard() -> None:
         st.markdown(
             f"""
             <div class="clarvo-header-banner">
-                <div class="clarvo-tag">LEARNER WORKSPACE &bull; CLARVO DARK</div>
-                <h1 style="margin:0 0 0.3rem 0;">Welcome back, {user['full_name'] or user['username']}!</h1>
-                <p style="margin:0;color:#CBD5E1;">Track your quiz mastery, generate custom AI practice sets, and climb the rankings.</p>
+                <div class="clarvo-breadcrumb">Clarvo &rsaquo; Overview</div>
+                <h1 style="margin:0 0 0.25rem 0;color:#121127;">Welcome back, {user['full_name'] or user['username']}</h1>
+                <p style="margin:0;color:#64627E;">{total_taken} quizzes completed &bull; {total_points:,} mastery points earned</p>
             </div>
             """,
             unsafe_allow_html=True,
         )
         m1, m2, m3, m4 = st.columns(4)
         with m1:
-            ui.render_metric_card("Quizzes Attempted", str(total_taken))
+            ui.render_metric_card("Quizzes Attempted", str(total_taken), f"{len(badges)} badges")
         with m2:
-            ui.render_metric_card("Average Score", f"{avg_score}%")
+            ui.render_metric_card("Average Score", f"{avg_score}%", "Overall accuracy")
         with m3:
-            ui.render_metric_card("Best Score", f"{best_score}%")
+            ui.render_metric_card("Best Score", f"{best_score}%", "Personal high")
         with m4:
-            ui.render_metric_card("Total Points", f"{total_points:,}")
+            ui.render_metric_card("Total Points", f"{total_points:,}", "Goal 2,000 pts")
 
         ch1, ch2 = st.columns(2)
         with ch1:
-            st.subheader("📈 Score Performance")
+            st.markdown("<div class='clarvo-card'><h4 style='margin:0 0 0.5rem 0;color:#121127;'>📈 Score Performance</h4>", unsafe_allow_html=True)
             if attempts:
                 df_perf = pd.DataFrame(reversed(attempts))
                 df_perf["Attempt #"] = range(1, len(df_perf) + 1)
-                st.line_chart(df_perf.set_index("Attempt #")["score_percentage"], height=220)
+                st.line_chart(df_perf.set_index("Attempt #")["score_percentage"], height=210)
             else:
                 st.info("Complete a quiz to view your score chart.")
+            st.markdown("</div>", unsafe_allow_html=True)
+
         with ch2:
-            st.subheader("📅 Weekly Learning Progress")
+            st.markdown("<div class='clarvo-card'><h4 style='margin:0 0 0.5rem 0;color:#121127;'>📅 Daily Points Earned</h4>", unsafe_allow_html=True)
             if attempts:
                 df_wk = pd.DataFrame(attempts)
                 df_wk["Date"] = df_wk["completed_at"].str[:10]
-                daily_pts = df_wk.groupby("Date")["points_earned"].sum()
-                st.bar_chart(daily_pts, height=220)
+                st.bar_chart(df_wk.groupby("Date")["points_earned"].sum(), height=210)
             else:
                 st.info("Your daily points chart will appear here after your first quiz.")
+            st.markdown("</div>", unsafe_allow_html=True)
 
         a1, a2 = st.columns(2)
         with a1:
-            st.subheader("🕒 Recent Quiz Activity")
+            st.markdown("<div class='clarvo-card'><h4 style='margin:0 0 0.6rem 0;color:#121127;'>🕒 Recent Quiz Activity</h4>", unsafe_allow_html=True)
             for act in attempts[:5]:
                 st.markdown(
                     f"- **{act['quiz_title']}** — `{act['score_percentage']:.1f}%` (`+{act['points_earned']} pts`) • {act['completed_at'][:10]}"
                 )
             if not attempts:
                 st.caption("No attempts yet.")
+            st.markdown("</div>", unsafe_allow_html=True)
+
         with a2:
-            st.subheader("🏅 Recent Achievements")
+            st.markdown("<div class='clarvo-card'><h4 style='margin:0 0 0.6rem 0;color:#121127;'>🏅 Recent Achievements</h4>", unsafe_allow_html=True)
             for b in badges[:5]:
                 st.markdown(f"- **🏅 {b['badge_title']}** — {b['badge_description']}")
             if not badges:
                 st.caption("Complete quizzes to unlock badges.")
+            st.markdown("</div>", unsafe_allow_html=True)
 
         st.subheader("💡 Recommended Quizzes")
         _render_quiz_cards(public_quizzes[:4], "u_rec")
@@ -601,7 +609,7 @@ def render_user_dashboard() -> None:
 
     elif picked == "Settings":
         st.header("⚙️ Account & Workspace Info")
-        st.info("Dark theme is active across the Clarvo workspace.")
+        st.info("Clarvo Light theme is active across your workspace.")
 
     ui.render_footer()
 
@@ -649,51 +657,57 @@ def render_admin_dashboard() -> None:
 
     if picked == "Overview":
         st.markdown(
-            """
+            f"""
             <div class="clarvo-header-banner">
-                <div class="clarvo-tag">ADMINISTRATION OVERVIEW &bull; CLARVO DARK</div>
-                <h1 style="margin:0 0 0.3rem 0;">Platform Control Center</h1>
-                <p style="margin:0;color:#CBD5E1;">Monitor users, quizzes, attempts, analytics, and AI configuration.</p>
+                <div class="clarvo-breadcrumb">Clarvo &rsaquo; Overview</div>
+                <h1 style="margin:0 0 0.25rem 0;color:#121127;">Good afternoon, {user['full_name'] or user['username']}</h1>
+                <p style="margin:0;color:#64627E;">{stats['total_users']} users &bull; {stats['total_quizzes']} quizzes &bull; {stats['total_attempts']} attempts recorded</p>
             </div>
             """,
             unsafe_allow_html=True,
         )
         c1, c2, c3, c4, c5 = st.columns(5)
         with c1:
-            ui.render_metric_card("Total Users", str(stats["total_users"]))
+            ui.render_metric_card("Total Users", str(stats["total_users"]), f"{stats['active_users']} active")
         with c2:
-            ui.render_metric_card("Active Users", str(stats["active_users"]))
+            ui.render_metric_card("Active Users", str(stats["active_users"]), "Live accounts")
         with c3:
-            ui.render_metric_card("Total Quizzes", str(stats["total_quizzes"]))
+            ui.render_metric_card("Total Quizzes", str(stats["total_quizzes"]), "Published catalog")
         with c4:
-            ui.render_metric_card("Total Attempts", str(stats["total_attempts"]))
+            ui.render_metric_card("Total Attempts", str(stats["total_attempts"]), "All-time runs")
         with c5:
-            ui.render_metric_card("Avg Performance", f"{stats['average_score']}%")
+            ui.render_metric_card("Avg Performance", f"{stats['average_score']}%", "Mean score")
 
         g1, g2 = st.columns(2)
         with g1:
-            st.subheader("📈 User Registration Growth")
+            st.markdown("<div class='clarvo-card'><h4 style='margin:0 0 0.5rem 0;color:#121127;'>📈 User Registration Growth</h4>", unsafe_allow_html=True)
             if users_all:
                 df_u = pd.DataFrame(users_all)
                 df_u["Date"] = df_u["created_at"].str[:10]
-                st.bar_chart(df_u.groupby("Date").size(), height=220)
+                st.bar_chart(df_u.groupby("Date").size(), height=215)
+            st.markdown("</div>", unsafe_allow_html=True)
+
         with g2:
-            st.subheader("📊 Quiz Performance Analytics")
+            st.markdown("<div class='clarvo-card'><h4 style='margin:0 0 0.5rem 0;color:#121127;'>📊 Quiz Performance Analytics</h4>", unsafe_allow_html=True)
             if attempts_all:
                 df_a = pd.DataFrame(attempts_all)
-                st.line_chart(df_a.groupby("quiz_title")["score_percentage"].mean(), height=220)
+                st.line_chart(df_a.groupby("quiz_title")["score_percentage"].mean(), height=215)
             else:
                 st.info("No quiz attempts yet.")
+            st.markdown("</div>", unsafe_allow_html=True)
 
         r1, r2 = st.columns(2)
         with r1:
-            st.subheader("🆕 Recently Registered Users")
+            st.markdown("<div class='clarvo-card'><h4 style='margin:0 0 0.6rem 0;color:#121127;'>🆕 Recently Registered Users</h4>", unsafe_allow_html=True)
             for u in users_all[:6]:
                 st.markdown(f"- **{u['username']}** (`{u['email']}`) — Role: `{u['role']}`")
+            st.markdown("</div>", unsafe_allow_html=True)
+
         with r2:
-            st.subheader("🕒 Recent Quiz Activity")
+            st.markdown("<div class='clarvo-card'><h4 style='margin:0 0 0.6rem 0;color:#121127;'>🕒 Recent Quiz Activity</h4>", unsafe_allow_html=True)
             for att in attempts_all[:6]:
                 st.markdown(f"- **{att['username']}** scored `{att['score_percentage']:.1f}%` on **{att['quiz_title']}**")
+            st.markdown("</div>", unsafe_allow_html=True)
 
     elif picked == "Manage Users":
         st.header("👥 Manage Users")

@@ -480,7 +480,7 @@ def build_avatar_data_uri(name: str, avatar_url: str = "") -> str:
     return f"data:image/svg+xml;utf8,{quote(svg)}"
 
 
-def render_clarvo_sidebar_header(brand_name: str = "Clarvo", status_text: str = "Quiz Studio · Active") -> None:
+def render_clarvo_sidebar_header(brand_name: str = "Ai Quiz", status_text: str = "Quiz Studio · Active") -> None:
     st.markdown(
         _compact_html(
             f"""
@@ -611,12 +611,13 @@ def render_activity_feed_card(
     title: str,
     items: list[dict],
     empty_text: str = "No recent activity yet.",
+    default_icon: str = "fa-solid fa-user",
 ) -> None:
     """
     Renders an activity feed card matching the reference layout:
     - Rounded white container with soft shadow
     - Card title
-    - Rows with circular pastel initials badge, bold primary name + normal action text, and muted timestamp below
+    - Rows with circular pastel badge (icon or initials), bold primary name + normal action text, and muted timestamp below
     """
     palette = [
         ("#F3E5BE", "#7A5812"),
@@ -634,9 +635,14 @@ def render_activity_feed_card(
             actor = str(item.get("actor", "User"))
             action = str(item.get("action", ""))
             stamp = _format_relative_stamp(str(item.get("timestamp", "")))
-            initials = _initials_badge_text(actor)
+            icon_cls = str(item.get("icon") or "").strip()
             bg_col, fg_col = palette[idx % len(palette)]
             border_css = "border-bottom:1px solid #F1EFF9;" if idx < min(len(items[:5]), 5) - 1 else ""
+
+            if icon_cls:
+                badge_inner = f'<i class="{icon_cls}" style="font-size:14px;color:{fg_col};"></i>'
+            else:
+                badge_inner = _initials_badge_text(actor)
 
             rendered_rows.append(
                 f"""
@@ -654,7 +660,7 @@ def render_activity_feed_card(
                         justify-content:center;
                         flex-shrink:0;
                         letter-spacing:0.02em;
-                    ">{initials}</div>
+                    ">{badge_inner}</div>
                     <div style="min-width:0;flex:1;">
                         <div style="font-size:13.5px;line-height:1.35;color:#121127;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                             <span style="font-weight:700;color:#121127;">{actor}</span>
@@ -668,6 +674,7 @@ def render_activity_feed_card(
         rows_html = "".join(rendered_rows)
 
     html_block = f"""
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <div style="
         background:#FFFFFF;
         border:1px solid #E6E4F2;
@@ -1037,12 +1044,12 @@ def build_share_url(slug: str) -> str:
     return f"?quiz={slug}"
 
 
-def render_footer(platform_name: str = "Clarvo Quiz") -> None:
+def render_footer(platform_name: str = "Ai Quiz") -> None:
     st.markdown(
         _compact_html(
             f"""
             <div class="clarvo-footer">
-                <strong>{platform_name}</strong> &bull; AI Quiz Management System &bull; Clarvo Light Workspace
+                <strong>{platform_name}</strong> &bull; AI Quiz Management System &bull; Ai Quiz Light Workspace
             </div>
             """
         ),

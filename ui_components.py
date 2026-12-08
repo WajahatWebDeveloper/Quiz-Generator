@@ -6,7 +6,6 @@ import streamlit.components.v1 as components
 def inject_clarvo_light_theme() -> None:
     st.markdown(
         """
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
         <style>
         html, body, :root, .stApp,
         [data-testid="stAppViewContainer"],
@@ -80,7 +79,7 @@ def inject_clarvo_light_theme() -> None:
         [data-testid="stSidebarContent"] {
             background-color: #F8F7FC !important;
             color: #121127 !important;
-            border-right: 1px solid #E64F2 !important;
+            border-right: 1px solid #E6E4F2 !important;
         }
 
         [data-testid="stSidebar"] .block-container {
@@ -213,7 +212,7 @@ def inject_clarvo_light_theme() -> None:
             color: #121127 !important;
         }
 
-        /* Clarvo Brand Header */
+        /* Clarvo Brand Header matching screenshot */
         .clarvo-brand-row {
             display: flex;
             align-items: center;
@@ -232,7 +231,7 @@ def inject_clarvo_light_theme() -> None:
             color: #FFFFFF !important;
             -webkit-text-fill-color: #FFFFFF !important;
             font-weight: 800;
-            font-size: 16px;
+            font-size: 17px;
             box-shadow: 0 6px 14px rgba(84, 69, 214, 0.25);
         }
 
@@ -264,14 +263,11 @@ def inject_clarvo_light_theme() -> None:
             flex-shrink: 0;
         }
 
-        /* Sidebar Navigation Pills — Left Aligned */
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button,
-        [data-testid="stSidebar"] button {
-            width: 100% !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: flex-start !important;
+        /* Sidebar Navigation Pills */
+        [data-testid="stSidebar"] div[data-testid="stButton"] > button {
+            width: 100%;
             text-align: left !important;
+            justify-content: flex-start !important;
             background-color: transparent !important;
             color: #2B2942 !important;
             border: 1px solid transparent !important;
@@ -284,12 +280,8 @@ def inject_clarvo_light_theme() -> None:
             box-shadow: none !important;
         }
 
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button > div,
         [data-testid="stSidebar"] div[data-testid="stButton"] > button p,
         [data-testid="stSidebar"] div[data-testid="stButton"] > button span {
-            width: 100% !important;
-            text-align: left !important;
-            justify-content: flex-start !important;
             color: #2B2942 !important;
             -webkit-text-fill-color: #2B2942 !important;
         }
@@ -308,7 +300,6 @@ def inject_clarvo_light_theme() -> None:
             box-shadow: 0 8px 18px rgba(84, 69, 214, 0.25) !important;
         }
 
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] > div,
         [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] p,
         [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] span {
             color: #FFFFFF !important;
@@ -320,23 +311,24 @@ def inject_clarvo_light_theme() -> None:
         .clarvo-sub-spacer {
             padding-left: 14px;
             border-left: 2px solid #E4E1F4;
-            margin-left: 12px;
+            margin-left: 14px;
             margin-top: 2px;
             margin-bottom: 6px;
         }
 
+        /* Sidebar status chip / counter next to group or item */
         .clarvo-pill-badge {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 24px;
-            height: 24px;
-            padding: 0 8px;
+            min-width: 22px;
+            height: 22px;
+            padding: 0 7px;
             border-radius: 8px;
             background: #ECEAF7;
             color: #2B2942 !important;
             -webkit-text-fill-color: #2B2942 !important;
-            font-size: 0.76rem;
+            font-size: 0.75rem;
             font-weight: 700;
             margin-top: 7px;
         }
@@ -392,7 +384,7 @@ def inject_clarvo_light_theme() -> None:
             -webkit-text-fill-color: #121127 !important;
         }
 
-        /* Dark Bottom Goal Card */
+        /* Dark Bottom Goal Card matching screenshot */
         .clarvo-goal-card {
             background: #141229;
             border: 1px solid #262346;
@@ -571,7 +563,7 @@ def render_clarvo_sidebar_header(brand_name: str = "Clarvo", status_text: str = 
     st.markdown(
         f"""
         <div class="clarvo-brand-row">
-            <div class="clarvo-brand-badge"><i class="fa-solid fa-gauge-high"></i></div>
+            <div class="clarvo-brand-badge">◎</div>
             <div class="clarvo-brand-title">{brand_name}</div>
         </div>
         <div class="clarvo-sub-status">
@@ -591,16 +583,16 @@ def render_clarvo_tree_nav(
     """
     Each node supports:
       - key: unique section name returned when selected
-      - fa_icon: Font Awesome class (e.g., 'fa-solid fa-table-cells-large')
+      - icon: leading icon
       - label: display label
-      - badge: optional int/str pill shown on the right (like '3')
-      - live_ring: optional bool green ring indicator (like 'Live Analytics')
-      - children: optional list of dicts with {key, fa_icon, label}
+      - badge: optional int/str pill shown on the right (like '5')
+      - live_ring: optional bool green ring indicator (like 'Live now')
+      - children: optional list of dicts with {key, icon, label}
     """
     selected = active_key
     for node in nodes:
         n_key = node["key"]
-        n_icon = node.get("fa_icon") or node.get("icon") or "fa-solid fa-circle"
+        n_icon = node["icon"]
         n_label = node["label"]
         children = node.get("children") or []
         badge = node.get("badge")
@@ -615,32 +607,32 @@ def render_clarvo_tree_nav(
         is_active = (active_key == n_key) and not children
         btn_type = "primary" if is_active else "secondary"
 
-        # Inject Font Awesome icon inside the sidebar button via lightweight DOM helper
-        btn_label = f"  {n_label}"
-
         if children:
             is_open = bool(st.session_state[exp_state_key])
-            if badge is not None:
-                c_main, c_meta = st.columns([4.6, 0.9])
-                with c_main:
-                    if st.button(btn_label, key=f"{key_prefix}_grp_{n_key}", type=btn_type, use_container_width=True):
-                        st.session_state[exp_state_key] = not is_open
-                        st.rerun()
-                with c_meta:
-                    st.markdown(f"<div class='clarvo-pill-badge'>{badge}</div>", unsafe_allow_html=True)
-            else:
-                if st.button(btn_label, key=f"{key_prefix}_grp_{n_key}", type=btn_type, use_container_width=True):
+            arrow = "⌃" if is_open else "⌄"
+            c_main, c_meta = st.columns([4.4, 1.1])
+            with c_main:
+                if st.button(f"{n_icon}   {n_label}", key=f"{key_prefix}_grp_{n_key}", type=btn_type, use_container_width=True):
                     st.session_state[exp_state_key] = not is_open
                     st.rerun()
+            with c_meta:
+                if badge is not None:
+                    st.markdown(f"<div class='clarvo-pill-badge'>{badge} {arrow}</div>", unsafe_allow_html=True)
+                else:
+                    st.markdown(
+                        f"<div style='text-align:right;padding-top:9px;font-size:0.82rem;color:#6E6C88;font-weight:700;'>{arrow}</div>",
+                        unsafe_allow_html=True,
+                    )
 
             if is_open:
                 st.markdown("<div class='clarvo-sub-spacer'>", unsafe_allow_html=True)
                 for child in children:
                     c_key = child["key"]
+                    c_icon = child["icon"]
                     c_label = child["label"]
                     c_active = c_key == active_key
                     if st.button(
-                        f"  {c_label}",
+                        f"{c_icon}  {c_label}",
                         key=f"{key_prefix}_sub_{c_key}",
                         type="primary" if c_active else "secondary",
                         use_container_width=True,
@@ -649,9 +641,9 @@ def render_clarvo_tree_nav(
                 st.markdown("</div>", unsafe_allow_html=True)
         else:
             if live_ring or badge is not None:
-                c_main, c_meta = st.columns([4.7, 0.8])
+                c_main, c_meta = st.columns([4.6, 0.9])
                 with c_main:
-                    if st.button(btn_label, key=f"{key_prefix}_item_{n_key}", type=btn_type, use_container_width=True):
+                    if st.button(f"{n_icon}   {n_label}", key=f"{key_prefix}_item_{n_key}", type=btn_type, use_container_width=True):
                         selected = n_key
                 with c_meta:
                     if live_ring:
@@ -659,46 +651,8 @@ def render_clarvo_tree_nav(
                     elif badge is not None:
                         st.markdown(f"<div class='clarvo-pill-badge'>{badge}</div>", unsafe_allow_html=True)
             else:
-                if st.button(btn_label, key=f"{key_prefix}_item_{n_key}", type=btn_type, use_container_width=True):
+                if st.button(f"{n_icon}   {n_label}", key=f"{key_prefix}_item_{n_key}", type=btn_type, use_container_width=True):
                     selected = n_key
-
-    # Prepend Font Awesome <i> elements before each sidebar button label
-    icon_map = {}
-    for node in nodes:
-        icon_map[f"  {node['label']}"] = node.get("fa_icon") or "fa-solid fa-circle"
-        for child in (node.get("children") or []):
-            icon_map[f"  {child['label']}"] = child.get("fa_icon") or "fa-solid fa-angle-right"
-
-    items_js = ",\n".join(
-        f'"{k.strip()}": "{v}"' for k, v in icon_map.items()
-    )
-    components.html(
-        f"""
-        <script>
-        (function() {{
-            const icons = {{ {items_js} }};
-            const doc = window.parent.document;
-            const btns = doc.querySelectorAll('[data-testid="stSidebar"] button');
-            btns.forEach(btn => {{
-                const p = btn.querySelector('p');
-                if (!p) return;
-                const txt = p.innerText.trim();
-                const cls = icons[txt];
-                if (!cls) return;
-                if (!p.querySelector('i.fa-clarvo-nav')) {{
-                    const i = doc.createElement('i');
-                    i.className = cls + ' fa-clarvo-nav';
-                    i.style.marginRight = '10px';
-                    i.style.width = '16px';
-                    i.style.textAlign = 'center';
-                    p.prepend(i);
-                }}
-            }});
-        }})();
-        </script>
-        """,
-        height=0,
-    )
 
     return selected
 
@@ -714,7 +668,7 @@ def render_clarvo_goal_card(
     st.markdown(
         f"""
         <div class="clarvo-goal-card">
-            <div style="font-size:0.8rem;color:#B7B5CC !important;-webkit-text-fill-color:#B7B5CC !important;font-weight:600;"><i class="fa-solid fa-bullseye" style="margin-right:6px;"></i>{label}</div>
+            <div style="font-size:0.8rem;color:#B7B5CC !important;-webkit-text-fill-color:#B7B5CC !important;font-weight:600;">◎ {label}</div>
             <div style="margin-top:8px;">
                 <span style="font-size:1.55rem;font-weight:800;color:#FFFFFF !important;-webkit-text-fill-color:#FFFFFF !important;">{current_val:,}</span>
                 <span style="font-size:0.82rem;color:#9593AD !important;-webkit-text-fill-color:#9593AD !important;"> / {safe_target:,} {unit_suffix}</span>
@@ -738,7 +692,7 @@ def render_dashboard_header(
     badge_count: int = 0,
 ) -> None:
     avatar_src = build_avatar_data_uri(display_name, avatar_url)
-    notif_text = f"{badge_count} alerts" if badge_count else "Up to date"
+    notif_text = f"🔔 {badge_count} alerts" if badge_count else "🔔 Up to date"
     st.markdown(
         f"""
         <div class="clarvo-header-banner">
@@ -752,7 +706,7 @@ def render_dashboard_header(
                     <img class="clarvo-avatar-img" src="{avatar_src}" alt="Profile avatar" />
                     <div>
                         <div style="font-size:0.84rem;font-weight:700;color:#121127;line-height:1.15;">{display_name}</div>
-                        <div style="font-size:0.71rem;color:#64627E;">{role_label} &bull; <i class="fa-regular fa-bell"></i> {notif_text}</div>
+                        <div style="font-size:0.71rem;color:#64627E;">{role_label} &bull; {notif_text}</div>
                     </div>
                 </div>
             </div>
@@ -823,15 +777,15 @@ def render_live_timer(remaining_seconds: int, total_seconds: int) -> None:
                     clockEl.style.color = "#DC2626";
                     boxEl.style.borderColor = "#FCA5A5";
                     warnEl.style.color = "#DC2626";
-                    warnEl.textContent = "Warning: Under 30 seconds remaining!";
+                    warnEl.textContent = "⚠️ Warning: Under 30 seconds remaining!";
                 }} else if (rem <= Math.floor(total * 0.25) && rem > 0) {{
                     clockEl.style.color = "#D97706";
                     warnEl.style.color = "#B45309";
-                    warnEl.textContent = "Time is running low!";
+                    warnEl.textContent = "⏳ Time is running low!";
                 }}
                 if (rem <= 0) {{
                     clockEl.textContent = "00:00";
-                    warnEl.textContent = "Time expired — auto-submitting...";
+                    warnEl.textContent = "⏰ Time expired — auto-submitting...";
                     const btns = window.parent.document.querySelectorAll("button");
                     for (const b of btns) {{
                         if (b.innerText && b.innerText.includes("Submit Quiz")) {{

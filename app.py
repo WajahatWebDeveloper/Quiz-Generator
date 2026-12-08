@@ -409,38 +409,38 @@ def render_user_dashboard() -> None:
     total_points = sum(a["points_earned"] for a in attempts)
 
     user_nodes = [
-        {"key": "Overview", "icon": "⊞", "label": "Overview"},
-        {"key": "Explore Quizzes", "icon": "🔎", "label": "Explore Quizzes", "live_ring": True},
+        {"key": "Overview", "fa_icon": "fa-solid fa-table-cells-large", "label": "Overview"},
+        {"key": "Explore Quizzes", "fa_icon": "fa-solid fa-magnifying-glass", "label": "Explore Quizzes", "live_ring": True},
         {
             "key": "My Quizzes",
-            "icon": "✨",
+            "fa_icon": "fa-solid fa-wand-magic-sparkles",
             "label": "My Quizzes",
             "children": [
-                {"key": "My Quizzes", "icon": "✦", "label": "AI Generator & Mine"},
-                {"key": "Quiz History", "icon": "📜", "label": "Quiz History"},
+                {"key": "My Quizzes", "fa_icon": "fa-solid fa-sparkles", "label": "AI Generator & Mine"},
+                {"key": "Quiz History", "fa_icon": "fa-solid fa-clock-rotate-left", "label": "Quiz History"},
             ],
         },
         {
             "key": "Leaderboard",
-            "icon": "🏆",
+            "fa_icon": "fa-solid fa-trophy",
             "label": "Leaderboard",
             "badge": len(badges),
             "children": [
-                {"key": "Leaderboard", "icon": "🥇", "label": "Rankings"},
-                {"key": "Achievements", "icon": "🏅", "label": "Achievements"},
-                {"key": "Reports", "icon": "📊", "label": "Reports"},
+                {"key": "Leaderboard", "fa_icon": "fa-solid fa-medal", "label": "Rankings"},
+                {"key": "Achievements", "fa_icon": "fa-solid fa-award", "label": "Achievements"},
+                {"key": "Reports", "fa_icon": "fa-solid fa-chart-column", "label": "Reports"},
             ],
         },
         {
             "key": "Settings",
-            "icon": "⚙️",
+            "fa_icon": "fa-solid fa-gear",
             "label": "Settings",
             "children": [
-                {"key": "My Profile", "icon": "👤", "label": "My Profile"},
-                {"key": "Settings", "icon": "⚙️", "label": "Workspace Info"},
+                {"key": "My Profile", "fa_icon": "fa-solid fa-user", "label": "My Profile"},
+                {"key": "Settings", "fa_icon": "fa-solid fa-sliders", "label": "Workspace Info"},
             ],
         },
-        {"key": "Logout", "icon": "↪", "label": "Logout"},
+        {"key": "Logout", "fa_icon": "fa-solid fa-right-from-bracket", "label": "Logout"},
     ]
 
     with st.sidebar:
@@ -693,56 +693,56 @@ def render_admin_dashboard() -> None:
     attempts_all = db.get_all_attempts_admin(limit=300)
 
     admin_nodes = [
-        {"key": "Overview", "icon": "⊞", "label": "Overview"},
-        {"key": "Live Analytics", "icon": "📡", "label": "Live Analytics", "live_ring": True},
+        {"key": "Overview", "fa_icon": "fa-solid fa-table-cells-large", "label": "Overview"},
+        {"key": "Live Analytics", "fa_icon": "fa-solid fa-tower-broadcast", "label": "Live Analytics", "live_ring": True},
         {
             "key": "Audience",
-            "icon": "👥",
+            "fa_icon": "fa-solid fa-user-group",
             "label": "Audience",
             "children": [
-                {"key": "Audience", "icon": "👤", "label": "Registered Users"},
-                {"key": "Manage Users", "icon": "🛡️", "label": "Manage Users"},
-                {"key": "User Plans", "icon": "💳", "label": "User Plans"},
+                {"key": "Audience", "fa_icon": "fa-solid fa-users", "label": "Registered Users"},
+                {"key": "Manage Users", "fa_icon": "fa-solid fa-user-shield", "label": "Manage Users"},
+                {"key": "User Plans", "fa_icon": "fa-solid fa-credit-card", "label": "User Plans"},
             ],
         },
         {
             "key": "Quiz Library",
-            "icon": "🎬",
+            "fa_icon": "fa-solid fa-clapperboard",
             "label": "Quiz Library",
             "children": [
-                {"key": "Quiz Library", "icon": "📚", "label": "All Quizzes"},
-                {"key": "Create Quiz", "icon": "✨", "label": "Create Quiz"},
-                {"key": "Quiz Categories", "icon": "🏷️", "label": "Categories"},
+                {"key": "Quiz Library", "fa_icon": "fa-solid fa-book-open", "label": "All Quizzes"},
+                {"key": "Create Quiz", "fa_icon": "fa-solid fa-wand-magic-sparkles", "label": "Create Quiz"},
+                {"key": "Quiz Categories", "fa_icon": "fa-solid fa-tags", "label": "Categories"},
             ],
         },
         {
             "key": "Campaigns",
-            "icon": "◎",
+            "fa_icon": "fa-solid fa-crosshairs",
             "label": "Campaigns",
             "badge": len(quizzes_all),
             "children": [
-                {"key": "Campaigns", "icon": "🔗", "label": "Share Links"},
-                {"key": "Quiz Attempts", "icon": "📝", "label": "Quiz Attempts"},
+                {"key": "Campaigns", "fa_icon": "fa-solid fa-link", "label": "Share Links"},
+                {"key": "Quiz Attempts", "fa_icon": "fa-solid fa-file-lines", "label": "Quiz Attempts"},
             ],
         },
         {
             "key": "Reports",
-            "icon": "📊",
+            "fa_icon": "fa-solid fa-chart-column",
             "label": "Reports",
             "children": [
-                {"key": "Reports", "icon": "📈", "label": "Analytics & CSV"},
+                {"key": "Reports", "fa_icon": "fa-solid fa-chart-line", "label": "Analytics & CSV"},
             ],
         },
         {
             "key": "Settings",
-            "icon": "⚙️",
+            "fa_icon": "fa-solid fa-gear",
             "label": "Settings",
             "children": [
-                {"key": "Groq AI Settings", "icon": "⚡", "label": "Groq AI Settings"},
-                {"key": "Platform Settings", "icon": "⚙️", "label": "General Settings"},
+                {"key": "Groq AI Settings", "fa_icon": "fa-solid fa-bolt", "label": "Groq AI Settings"},
+                {"key": "Platform Settings", "fa_icon": "fa-solid fa-sliders", "label": "General Settings"},
             ],
         },
-        {"key": "Logout", "icon": "↪", "label": "Logout"},
+        {"key": "Logout", "fa_icon": "fa-solid fa-right-from-bracket", "label": "Logout"},
     ]
 
     with st.sidebar:

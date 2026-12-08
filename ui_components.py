@@ -12,9 +12,7 @@ def inject_clarvo_light_theme() -> None:
         [data-testid="stAppViewContainer"],
         [data-testid="stMain"],
         [data-testid="stHeader"],
-        [data-testid="stToolbar"],
-        [data-testid="stDecoration"],
-        [data-testid="stStatusWidget"] {
+        [data-testid="stDecoration"] {
             color-scheme: light !important;
             background-color: #F4F3FA !important;
             color: #121127 !important;
@@ -22,15 +20,66 @@ def inject_clarvo_light_theme() -> None:
         }
 
         [data-testid="stHeader"] {
-            background-color: rgba(244, 243, 250, 0.85) !important;
+            background-color: rgba(244, 243, 250, 0.88) !important;
             backdrop-filter: blur(10px);
+            z-index: 999 !important;
+        }
+
+        /* ALWAYS SHOW Sidebar Open & Close Toggle Buttons */
+        [data-testid="stSidebarCollapsedControl"],
+        [data-testid="stExpandSidebarButton"],
+        [data-testid="stSidebarCollapseButton"],
+        [data-testid="collapsedControl"] {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            z-index: 1000 !important;
+        }
+
+        [data-testid="stSidebarCollapsedControl"] button,
+        [data-testid="stExpandSidebarButton"] button,
+        [data-testid="stSidebarCollapseButton"] button,
+        [data-testid="collapsedControl"] button,
+        button[kind="headerNoPadding"] {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            background-color: #FFFFFF !important;
+            color: #5B3FD9 !important;
+            border: 1px solid #DCD8F0 !important;
+            border-radius: 10px !important;
+            box-shadow: 0 4px 12px rgba(18, 17, 39, 0.08) !important;
+            min-width: 36px !important;
+            min-height: 36px !important;
+            transition: all 0.16s ease !important;
+        }
+
+        [data-testid="stSidebarCollapsedControl"] button:hover,
+        [data-testid="stExpandSidebarButton"] button:hover,
+        [data-testid="stSidebarCollapseButton"] button:hover,
+        [data-testid="collapsedControl"] button:hover,
+        button[kind="headerNoPadding"]:hover {
+            background-color: #EFECFB !important;
+            border-color: #5B3FD9 !important;
+        }
+
+        [data-testid="stSidebarCollapsedControl"] svg,
+        [data-testid="stExpandSidebarButton"] svg,
+        [data-testid="stSidebarCollapseButton"] svg,
+        [data-testid="collapsedControl"] svg,
+        button[kind="headerNoPadding"] svg {
+            fill: #5B3FD9 !important;
+            color: #5B3FD9 !important;
         }
 
         /* Frosted-Glass Light Sidebar */
         [data-testid="stSidebar"],
         [data-testid="stSidebar"] > div,
         [data-testid="stSidebarContent"] {
-            background-color: rgba(255, 255, 255, 0.88) !important;
+            background-color: rgba(255, 255, 255, 0.92) !important;
             backdrop-filter: blur(16px) saturate(140%);
             -webkit-backdrop-filter: blur(16px) saturate(140%);
             color: #121127 !important;
@@ -42,11 +91,12 @@ def inject_clarvo_light_theme() -> None:
             padding-bottom: 1.2rem;
         }
 
-        /* Hide Streamlit Cloud Share / Manage App chrome */
-        [data-testid="stToolbar"],
+        /* Hide ONLY Share / Deploy / Manage App chrome (Keep Sidebar Toggle Intact) */
+        [data-testid="stToolbarActions"],
         [data-testid="stHeaderActionElements"],
         [data-testid="stDeployButton"],
         [data-testid="stAppDeployButton"],
+        [data-testid="stMainMenu"],
         [data-testid="stStatusWidget"],
         [data-testid="manage-app-button"],
         .stDeployButton,

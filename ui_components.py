@@ -1,3 +1,4 @@
+from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -6,7 +7,7 @@ def inject_clarvo_light_theme() -> None:
     st.markdown(
         """
         <style>
-        /* Force Light Color Scheme across entire app */
+        /* Lock Light-Only Clarvo Palette across root & Streamlit widgets */
         html, body, :root, .stApp,
         [data-testid="stAppViewContainer"],
         [data-testid="stMain"],
@@ -21,16 +22,19 @@ def inject_clarvo_light_theme() -> None:
         }
 
         [data-testid="stHeader"] {
-            background-color: rgba(244, 243, 250, 0.92) !important;
+            background-color: rgba(244, 243, 250, 0.85) !important;
+            backdrop-filter: blur(10px);
         }
 
-        /* Sidebar Light Surface */
+        /* Frosted-Glass Light Sidebar */
         [data-testid="stSidebar"],
         [data-testid="stSidebar"] > div,
         [data-testid="stSidebarContent"] {
-            background-color: #FFFFFF !important;
+            background-color: rgba(255, 255, 255, 0.88) !important;
+            backdrop-filter: blur(16px) saturate(140%);
+            -webkit-backdrop-filter: blur(16px) saturate(140%);
             color: #121127 !important;
-            border-right: 1px solid #E6E4F2 !important;
+            border-right: 1px solid rgba(230, 228, 242, 0.95) !important;
         }
 
         [data-testid="stSidebar"] .block-container {
@@ -38,7 +42,23 @@ def inject_clarvo_light_theme() -> None:
             padding-bottom: 1.2rem;
         }
 
-        /* All Headings, Labels, Metrics & Text */
+        /* Hide Streamlit Cloud Share / Manage App chrome */
+        [data-testid="stToolbar"],
+        [data-testid="stHeaderActionElements"],
+        [data-testid="stDeployButton"],
+        [data-testid="stAppDeployButton"],
+        [data-testid="stStatusWidget"],
+        [data-testid="manage-app-button"],
+        .stDeployButton,
+        div[class*="viewerBadge"],
+        div[class*="manageApp"] {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+        /* Headings, Labels, Metrics & Text */
         h1, h2, h3, h4, h5, h6, p, span, li, label, div,
         [data-testid="stMarkdownContainer"] p,
         [data-testid="stMarkdownContainer"] li,
@@ -47,7 +67,9 @@ def inject_clarvo_light_theme() -> None:
         [data-testid="stMetricLabel"] p,
         [data-testid="stMetricValue"] div,
         [data-testid="stCheckbox"] label,
-        [data-testid="stCheckbox"] span {
+        [data-testid="stCheckbox"] span,
+        [data-testid="stRadio"] label,
+        [data-testid="stRadio"] span {
             color: #121127 !important;
         }
 
@@ -71,10 +93,11 @@ def inject_clarvo_light_theme() -> None:
         [data-testid="stExpander"],
         [data-testid="stExpander"] > div,
         [data-testid="stVerticalBlockBorderWrapper"] {
-            background-color: #FFFFFF !important;
+            background-color: rgba(255, 255, 255, 0.94) !important;
             color: #121127 !important;
             border-color: #E6E4F2 !important;
             border-radius: 16px !important;
+            box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04) !important;
         }
 
         /* Tabs */
@@ -91,6 +114,7 @@ def inject_clarvo_light_theme() -> None:
             color: #64627E !important;
             border-radius: 9px !important;
             font-weight: 600 !important;
+            transition: all 0.16s ease !important;
         }
 
         .stTabs [aria-selected="true"] {
@@ -98,7 +122,7 @@ def inject_clarvo_light_theme() -> None:
             color: #5B3FD9 !important;
         }
 
-        /* Text Inputs, TextAreas, Number Inputs & Select Boxes */
+        /* Inputs & Selects */
         [data-testid="stTextInput"] input,
         [data-testid="stTextArea"] textarea,
         [data-testid="stNumberInput"] input,
@@ -114,6 +138,7 @@ def inject_clarvo_light_theme() -> None:
             color: #121127 !important;
             -webkit-text-fill-color: #121127 !important;
             border-color: #DCD8F0 !important;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease !important;
         }
 
         [data-testid="stNumberInput"] button {
@@ -122,7 +147,7 @@ def inject_clarvo_light_theme() -> None:
             border-color: #DCD8F0 !important;
         }
 
-        /* Charts & Dataframes Light Background */
+        /* Charts, Dataframes & Alerts */
         [data-testid="stVegaLiteChart"],
         [data-testid="stVegaLiteChart"] > div,
         [data-testid="stVegaLiteChart"] canvas,
@@ -132,7 +157,6 @@ def inject_clarvo_light_theme() -> None:
             color: #121127 !important;
         }
 
-        /* Alerts (Warning, Info, Success, Error) */
         [data-testid="stAlert"],
         [data-testid="stAlert"] > div {
             background-color: #FFFFFF !important;
@@ -147,7 +171,7 @@ def inject_clarvo_light_theme() -> None:
             color: #121127 !important;
         }
 
-        /* Clarvo Brand Header */
+        /* Sidebar Brand & Group Headers */
         .clarvo-brand-card {
             display: flex;
             align-items: center;
@@ -158,10 +182,10 @@ def inject_clarvo_light_theme() -> None:
         }
 
         .clarvo-brand-icon {
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            background: linear-gradient(135deg, #5B3FD9, #4338CA);
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            background: #5B3FD9;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -169,7 +193,7 @@ def inject_clarvo_light_theme() -> None:
             -webkit-text-fill-color: #FFFFFF !important;
             font-weight: 800;
             font-size: 16px;
-            box-shadow: 0 6px 14px rgba(91, 63, 217, 0.25);
+            box-shadow: 0 8px 18px rgba(91, 63, 217, 0.25);
         }
 
         .clarvo-status-row {
@@ -190,28 +214,29 @@ def inject_clarvo_light_theme() -> None:
             display: inline-block;
         }
 
-        .clarvo-nav-heading {
-            font-size: 0.75rem;
+        .clarvo-nav-group {
+            font-size: 0.7rem;
             font-weight: 700;
-            letter-spacing: 0.02em;
-            color: #64627E !important;
-            margin: 4px 6px 8px 6px;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #7A7894 !important;
+            margin: 12px 8px 6px 8px;
         }
 
-        /* Sidebar Navigation Pills */
+        /* Sidebar Navigation Pills with Smooth Transitions */
         [data-testid="stSidebar"] div[data-testid="stButton"] > button {
             width: 100%;
             text-align: left !important;
             justify-content: flex-start !important;
-            background-color: #FFFFFF !important;
+            background-color: transparent !important;
             color: #373552 !important;
             border: 1px solid transparent !important;
             border-radius: 12px !important;
             padding: 0.54rem 0.85rem !important;
             font-weight: 600 !important;
             font-size: 0.88rem !important;
-            transition: all 0.14s ease !important;
-            margin-bottom: 2px !important;
+            transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+            margin-bottom: 3px !important;
             box-shadow: none !important;
         }
 
@@ -219,19 +244,28 @@ def inject_clarvo_light_theme() -> None:
         [data-testid="stSidebar"] div[data-testid="stButton"] > button span {
             color: #373552 !important;
             -webkit-text-fill-color: #373552 !important;
+            transition: color 0.18s ease !important;
         }
 
         [data-testid="stSidebar"] div[data-testid="stButton"] > button:hover {
-            background-color: #F3F1FC !important;
+            background-color: #F2EFFC !important;
             color: #121127 !important;
             border-color: #E2DFF5 !important;
+            transform: translateX(3px);
+        }
+
+        [data-testid="stSidebar"] div[data-testid="stButton"] > button:hover p,
+        [data-testid="stSidebar"] div[data-testid="stButton"] > button:hover span {
+            color: #121127 !important;
+            -webkit-text-fill-color: #121127 !important;
         }
 
         [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] {
             background: #5B3FD9 !important;
             color: #FFFFFF !important;
             border: 1px solid #5B3FD9 !important;
-            box-shadow: 0 8px 18px rgba(91, 63, 217, 0.28) !important;
+            box-shadow: 0 8px 18px rgba(91, 63, 217, 0.26) !important;
+            transform: translateX(2px);
         }
 
         [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] p,
@@ -240,7 +274,7 @@ def inject_clarvo_light_theme() -> None:
             -webkit-text-fill-color: #FFFFFF !important;
         }
 
-        /* Primary & Secondary Buttons across App */
+        /* Primary & Secondary Action Buttons */
         .stButton > button[kind="primary"],
         .stFormSubmitButton > button[kind="primary"],
         .stDownloadButton > button[kind="primary"] {
@@ -250,6 +284,7 @@ def inject_clarvo_light_theme() -> None:
             border-radius: 11px !important;
             font-weight: 600 !important;
             box-shadow: 0 6px 16px rgba(91, 63, 217, 0.22) !important;
+            transition: all 0.16s ease !important;
         }
 
         .stButton > button[kind="primary"] p,
@@ -262,6 +297,14 @@ def inject_clarvo_light_theme() -> None:
             -webkit-text-fill-color: #FFFFFF !important;
         }
 
+        .stButton > button[kind="primary"]:hover,
+        .stFormSubmitButton > button[kind="primary"]:hover,
+        .stDownloadButton > button[kind="primary"]:hover {
+            background: #4B31C4 !important;
+            border-color: #4B31C4 !important;
+            transform: translateY(-1px);
+        }
+
         .stButton > button[kind="secondary"],
         .stFormSubmitButton > button[kind="secondary"],
         .stDownloadButton > button[kind="secondary"] {
@@ -270,6 +313,7 @@ def inject_clarvo_light_theme() -> None:
             border: 1px solid #DCD8F0 !important;
             border-radius: 11px !important;
             font-weight: 600 !important;
+            transition: all 0.16s ease !important;
         }
 
         .stButton > button[kind="secondary"] p,
@@ -282,19 +326,47 @@ def inject_clarvo_light_theme() -> None:
             -webkit-text-fill-color: #121127 !important;
         }
 
+        /* Frosted Light Dashboard Cards & Header */
         .clarvo-header-banner {
-            background: #FFFFFF;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
             border: 1px solid #E6E4F2;
             border-radius: 18px;
-            padding: 1.45rem 1.7rem;
-            margin-bottom: 1.2rem;
-            box-shadow: 0 6px 24px rgba(21, 19, 43, 0.04);
+            padding: 1.35rem 1.65rem;
+            margin-bottom: 1.15rem;
+            box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04);
+        }
+
+        .clarvo-header-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .clarvo-user-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: #F4F3FA;
+            border: 1px solid #E6E4F2;
+            border-radius: 999px;
+            padding: 5px 12px 5px 5px;
+        }
+
+        .clarvo-avatar-img {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 1px solid #DCD8F0;
         }
 
         .clarvo-breadcrumb {
             font-size: 0.78rem;
             color: #7A7894 !important;
-            margin-bottom: 0.35rem;
+            margin-bottom: 0.3rem;
         }
 
         .clarvo-tag {
@@ -310,12 +382,12 @@ def inject_clarvo_light_theme() -> None:
         }
 
         .clarvo-card {
-            background: #FFFFFF;
+            background: rgba(255, 255, 255, 0.94);
             border: 1px solid #E6E4F2;
             border-radius: 16px;
             padding: 1.15rem 1.25rem;
-            box-shadow: 0 6px 20px rgba(21, 19, 43, 0.04);
-            transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+            box-shadow: 0 6px 20px rgba(18, 17, 39, 0.04);
+            transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
             margin-bottom: 0.75rem;
         }
 
@@ -326,7 +398,7 @@ def inject_clarvo_light_theme() -> None:
         }
 
         .clarvo-section-title {
-            font-size: 1.02rem;
+            font-size: 1rem;
             font-weight: 700;
             color: #121127 !important;
             -webkit-text-fill-color: #121127 !important;
@@ -355,30 +427,30 @@ def inject_clarvo_light_theme() -> None:
             display: inline-block;
             font-size: 0.74rem;
             font-weight: 700;
-            color: #059669 !important;
-            -webkit-text-fill-color: #059669 !important;
-            background: #ECFDF5;
+            color: #5B3FD9 !important;
+            -webkit-text-fill-color: #5B3FD9 !important;
+            background: #EFECFB;
             padding: 2px 8px;
             border-radius: 999px;
             margin-top: 0.4rem;
         }
 
-        /* Clarvo Bottom Goal Card */
+        /* Sidebar Goal Progress Card */
         .clarvo-goal-card {
-            background: #141229;
-            border: 1px solid #262346;
+            background: #FFFFFF;
+            border: 1px solid #E6E4F2;
             border-radius: 16px;
             padding: 14px 16px;
-            color: #FFFFFF !important;
+            color: #121127 !important;
             margin-top: 14px;
-            box-shadow: 0 10px 24px rgba(20, 18, 41, 0.16);
+            box-shadow: 0 6px 18px rgba(18, 17, 39, 0.04);
         }
 
         .clarvo-goal-track {
             width: 100%;
-            height: 6px;
+            height: 7px;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.14);
+            background: #EFECFB;
             overflow: hidden;
             margin-top: 10px;
         }
@@ -386,7 +458,8 @@ def inject_clarvo_light_theme() -> None:
         .clarvo-goal-fill {
             height: 100%;
             border-radius: 999px;
-            background: linear-gradient(90deg, #5B3FD9 0%, #38BDF8 55%, #10B981 100%);
+            background: #5B3FD9;
+            transition: width 0.25s ease;
         }
 
         .diff-badge {
@@ -408,10 +481,35 @@ def inject_clarvo_light_theme() -> None:
             font-size: 0.82rem;
             text-align: center;
         }
+
+        @media (max-width: 768px) {
+            .clarvo-header-banner {
+                padding: 1.05rem 1.15rem;
+                border-radius: 14px;
+            }
+            .clarvo-metric-val {
+                font-size: 1.35rem;
+            }
+        }
         </style>
         """,
         unsafe_allow_html=True,
     )
+
+
+def build_avatar_data_uri(name: str, avatar_url: str = "") -> str:
+    clean_url = (avatar_url or "").strip()
+    if clean_url.startswith(("http://", "https://", "data:image/")):
+        return clean_url
+    initials = "".join(part[0].upper() for part in (name or "U").strip().split()[:2]) or "U"
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+        f'<rect width="64" height="64" rx="32" fill="#EFECFB"/>'
+        f'<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" '
+        f'font-family="Inter, Arial, sans-serif" font-size="24" font-weight="700" fill="#5B3FD9">{initials}</text>'
+        f"</svg>"
+    )
+    return f"data:image/svg+xml;utf8,{quote(svg)}"
 
 
 def render_clarvo_sidebar_header(brand_name: str = "Clarvo", subtitle: str = "Quiz Studio · Active") -> None:
@@ -428,23 +526,24 @@ def render_clarvo_sidebar_header(brand_name: str = "Clarvo", subtitle: str = "Qu
             <span class="clarvo-dot-green"></span>
             <span style="color:#64627E;-webkit-text-fill-color:#64627E;">{subtitle}</span>
         </div>
-        <div class="clarvo-nav-heading">Navigation</div>
         """,
         unsafe_allow_html=True,
     )
 
 
-def render_clarvo_nav_menu(
-    items: list[tuple[str, str]],
+def render_clarvo_nav_groups(
+    groups: list[tuple[str, list[tuple[str, str]]]],
     active_key: str,
     key_prefix: str = "nav",
 ) -> str:
     selected = active_key
-    for icon, label in items:
-        is_active = label == active_key
-        btn_type = "primary" if is_active else "secondary"
-        if st.button(f"{icon}   {label}", key=f"{key_prefix}_{label}", type=btn_type, use_container_width=True):
-            selected = label
+    for group_title, items in groups:
+        st.markdown(f"<div class='clarvo-nav-group'>{group_title}</div>", unsafe_allow_html=True)
+        for icon, label in items:
+            is_active = label == active_key
+            btn_type = "primary" if is_active else "secondary"
+            if st.button(f"{icon}   {label}", key=f"{key_prefix}_{label}", type=btn_type, use_container_width=True):
+                selected = label
     return selected
 
 
@@ -459,13 +558,47 @@ def render_clarvo_goal_card(
     st.markdown(
         f"""
         <div class="clarvo-goal-card">
-            <div style="font-size:0.78rem;color:#A5A3BD !important;-webkit-text-fill-color:#A5A3BD !important;font-weight:600;">◎ {label}</div>
+            <div style="font-size:0.78rem;color:#64627E !important;-webkit-text-fill-color:#64627E !important;font-weight:700;">◎ {label}</div>
             <div style="margin-top:6px;">
-                <span style="font-size:1.45rem;font-weight:800;color:#FFFFFF !important;-webkit-text-fill-color:#FFFFFF !important;">{current_val:,}</span>
-                <span style="font-size:0.8rem;color:#A5A3BD !important;-webkit-text-fill-color:#A5A3BD !important;"> / {safe_target:,} {unit}</span>
+                <span style="font-size:1.42rem;font-weight:800;color:#121127 !important;-webkit-text-fill-color:#121127 !important;">{current_val:,}</span>
+                <span style="font-size:0.8rem;color:#64627E !important;-webkit-text-fill-color:#64627E !important;"> / {safe_target:,} {unit}</span>
             </div>
             <div class="clarvo-goal-track">
                 <div class="clarvo-goal-fill" style="width:{pct}%;"></div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_dashboard_header(
+    breadcrumb: str,
+    title: str,
+    subtitle: str,
+    display_name: str,
+    role_label: str,
+    avatar_url: str = "",
+    badge_count: int = 0,
+) -> None:
+    avatar_src = build_avatar_data_uri(display_name, avatar_url)
+    notif_text = f"🔔 {badge_count} alerts" if badge_count else "🔔 Up to date"
+    st.markdown(
+        f"""
+        <div class="clarvo-header-banner">
+            <div class="clarvo-breadcrumb">{breadcrumb}</div>
+            <div class="clarvo-header-top">
+                <div>
+                    <h1 style="margin:0 0 0.25rem 0;color:#121127;">{title}</h1>
+                    <p style="margin:0;color:#64627E;">{subtitle}</p>
+                </div>
+                <div class="clarvo-user-pill">
+                    <img class="clarvo-avatar-img" src="{avatar_src}" alt="Profile avatar" />
+                    <div>
+                        <div style="font-size:0.84rem;font-weight:700;color:#121127;line-height:1.15;">{display_name}</div>
+                        <div style="font-size:0.71rem;color:#64627E;">{role_label} &bull; {notif_text}</div>
+                    </div>
+                </div>
             </div>
         </div>
         """,
@@ -505,7 +638,7 @@ def render_live_timer(remaining_seconds: int, total_seconds: int) -> None:
             align-items: center;
             justify-content: space-between;
             color: #121127;
-            box-shadow: 0 6px 18px rgba(21, 19, 43, 0.04);
+            box-shadow: 0 6px 18px rgba(18, 17, 39, 0.04);
         ">
             <div>
                 <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#64627E;font-weight:700;">Countdown Timer</div>
@@ -573,7 +706,7 @@ def render_footer(platform_name: str = "Clarvo Quiz") -> None:
     st.markdown(
         f"""
         <div class="clarvo-footer">
-            <strong>{platform_name}</strong> &bull; AI Quiz Management System &bull; Groq &amp; Streamlit
+            <strong>{platform_name}</strong> &bull; AI Quiz Management System &bull; Clarvo Light Workspace
         </div>
         """,
         unsafe_allow_html=True,

@@ -1,3 +1,4 @@
+from datetime import datetime
 from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
@@ -5,6 +6,45 @@ import streamlit.components.v1 as components
 
 def _compact_html(html_str: str) -> str:
     return "\n".join(line.strip() for line in html_str.splitlines() if line.strip())
+
+
+def _initials_badge_text(text: str) -> str:
+    parts = [p for p in (text or "").replace("_", " ").replace("-", " ").split() if p]
+    if not parts:
+        return "U"
+    if len(parts) == 1:
+        return parts[0][:2].upper()
+    return (parts[0][0] + parts[1][0]).upper()
+
+
+def _format_relative_stamp(iso_str: str) -> str:
+    if not iso_str:
+        return "Just now"
+    raw = str(iso_str).strip()
+    try:
+        cleaned = raw.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(cleaned)
+        if dt.tzinfo is not None:
+            dt = dt.astimezone().replace(tzinfo=None)
+        now = datetime.now()
+        diff = now - dt
+        secs = int(diff.total_seconds())
+        if secs < 60:
+            return "Just now"
+        mins = secs // 60
+        if mins < 60:
+            return f"{mins} min ago"
+        hrs = mins // 60
+        if hrs < 24:
+            return f"{hrs} h ago"
+        days = hrs // 24
+        if days == 1:
+            return f"Yesterday, {dt.strftime('%H:%M')}"
+        if days < 7:
+            return f"{days} d ago"
+        return dt.strftime("%b %d, %H:%M")
+    except Exception:
+        return raw[:16].replace("T", " ")
 
 
 def inject_clarvo_light_theme() -> None:
@@ -567,6 +607,84 @@ def render_clarvo_goal_card(
     )
 
 
+def render_activity_feed_card(
+    title: str,
+    items: list[dict],
+    empty_text: str = "No recent activity yet.",
+) -> None:
+    """
+    Renders an activity feed card matching the reference layout:
+    - Rounded white container with soft shadow
+    - Card title
+    - Rows with circular pastel initials badge, bold primary name + normal action text, and muted timestamp below
+    """
+    palette = [
+        ("#F3E5BE", "#7A5812"),
+        ("#E5E7EB", "#4B5563"),
+        ("#CFECE4", "#1F6F5C"),
+        ("#E3EBD3", "#4F692A"),
+        ("#F6DDD2", "#8C4A2E"),
+    ]
+
+    if not items:
+        rows_html = f'<div style="padding:18px 0;font-size:13px;color:#7A7894;">{empty_text}</div>'
+    else:
+        rendered_rows = []
+        for idx, item in enumerate(items[:5]):
+            actor = str(item.get("actor", "User"))
+            action = str(item.get("action", ""))
+            stamp = _format_relative_stamp(str(item.get("timestamp", "")))
+            initials = _initials_badge_text(actor)
+            bg_col, fg_col = palette[idx % len(palette)]
+            border_css = "border-bottom:1px solid #F1EFF9;" if idx < min(len(items[:5]), 5) - 1 else ""
+
+            rendered_rows.append(
+                f"""
+                <div style="display:flex;align-items:center;gap:14px;padding:12px 0;{border_css}">
+                    <div style="
+                        width:36px;
+                        height:36px;
+                        border-radius:50%;
+                        background:{bg_col};
+                        color:{fg_col};
+                        font-size:12px;
+                        font-weight:700;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        flex-shrink:0;
+                        letter-spacing:0.02em;
+                    ">{initials}</div>
+                    <div style="min-width:0;flex:1;">
+                        <div style="font-size:13.5px;line-height:1.35;color:#121127;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                            <span style="font-weight:700;color:#121127;">{actor}</span>
+                            <span style="font-weight:400;color:#4B4963;"> {action}</span>
+                        </div>
+                        <div style="font-size:12px;color:#8E8CA6;margin-top:2px;line-height:1.25;">{stamp}</div>
+                    </div>
+                </div>
+                """
+            )
+        rows_html = "".join(rendered_rows)
+
+    html_block = f"""
+    <div style="
+        background:#FFFFFF;
+        border:1px solid #E6E4F2;
+        border-radius:20px;
+        padding:20px 22px 14px 22px;
+        box-shadow:0 8px 24px rgba(18,17,39,0.04);
+        font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+        margin-bottom:6px;
+    ">
+        <div style="font-size:16px;font-weight:700;color:#121127;margin-bottom:8px;line-height:1.3;">{title}</div>
+        {rows_html}
+    </div>
+    """
+
+    components.html(_compact_html(html_block), height=375)
+
+
 def render_registration_growth_card(
     groups: list[dict],
     series_meta: list[dict],
@@ -709,13 +827,6 @@ def render_performance_area_card(
     subtitle: str = "Average score trend across quizzes",
     pill_label: str = "Analytics",
 ) -> None:
-    """
-    Renders a smooth area-line analytics card matching the reference layout:
-    - Left header: title + subtitle
-    - Right soft pill: pill_label
-    - Horizontal gridlines + smooth spline SVG with gradient stroke & area fill
-    - Bottom axis labels
-    """
     if not points:
         points = [
             {"label": "Quiz 1", "value": 0.0},
@@ -723,7 +834,6 @@ def render_performance_area_card(
             {"label": "Quiz 3", "value": 0.0},
         ]
 
-    # Ensure at least 2 points for smooth curve rendering
     if len(points) == 1:
         points = [{"label": "Start", "value": points[0]["value"]}, points[0]]
 
@@ -790,7 +900,6 @@ def render_performance_area_card(
             f'<text x="{pad_l - 8}" y="{ty + 3.5:.1f}" text-anchor="end" fill="#8E8CA6" font-size="10.5" font-weight="500">{_fmt_y(tick)}</text>'
         )
 
-    # Show up to 6 clean evenly-spaced x labels
     step = max(1, (n_pts + 5) // 6)
     x_labels_svg = []
     for idx in range(0, n_pts, step):

@@ -567,6 +567,150 @@ def render_clarvo_goal_card(
     )
 
 
+def render_registration_growth_card(
+    groups: list[dict],
+    series_meta: list[dict],
+    title: str = "User Registration Growth",
+    subtitle: str = "Account signups by period",
+    pill_label: str = "Growth",
+) -> None:
+    """
+    Renders a grouped pill-bar chart card matching the reference layout:
+    - Left header: title + subtitle
+    - Right pill: pill_label
+    - Horizontal gridlines + vertical capsule/pill bars per group
+    - Bottom legend with colored dots
+    """
+    max_val = 1
+    for g in groups:
+        for s in series_meta:
+            v = float(g.get(s["key"], 0) or 0)
+            if v > max_val:
+                max_val = v
+
+    # Round max_val up nicely for 4 grid ticks (0, 25%, 50%, 75%, 100%)
+    if max_val <= 4:
+        nice_max = 4
+    elif max_val <= 10:
+        nice_max = 10
+    else:
+        nice_max = int(((max_val + 3) // 4) * 4)
+
+    ticks = [nice_max, nice_max * 0.75, nice_max * 0.5, nice_max * 0.25, 0]
+
+    def _fmt_tick(val: float) -> str:
+        if float(val).is_integer():
+            return str(int(val))
+        return f"{val:.1f}"
+
+    grid_rows_html = []
+    for t in ticks:
+        grid_rows_html.append(
+            f"""
+            <div style="display:flex;align-items:center;gap:10px;height:36px;">
+                <div style="width:36px;text-align:right;font-size:11px;font-weight:500;color:#8E8CA6;flex-shrink:0;">{_fmt_tick(t)}</div>
+                <div style="flex:1;border-bottom:1px solid #EFEFF6;height:100%;"></div>
+            </div>
+            """
+        )
+
+    bar_area_px = 148
+    group_cols_html = []
+    for g in groups:
+        bars_html = []
+        for s in series_meta:
+            val = float(g.get(s["key"], 0) or 0)
+            ratio = max(0.0, min(1.0, val / float(nice_max)))
+            h_px = int(round(ratio * bar_area_px))
+            if val > 0 and h_px < 10:
+                h_px = 10
+            bars_html.append(
+                f"""
+                <div title="{s['label']}: {int(val) if val.is_integer() else val}" style="
+                    width:8px;
+                    height:{h_px}px;
+                    background:{s['color']};
+                    border-radius:999px;
+                    transition:height 0.25s ease;
+                "></div>
+                """
+            )
+        group_cols_html.append(
+            f"""
+            <div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:44px;">
+                <div style="height:{bar_area_px}px;display:flex;align-items:flex-end;justify-content:center;gap:6px;width:100%;">
+                    {''.join(bars_html)}
+                </div>
+                <div style="margin-top:8px;font-size:11.5px;font-weight:500;color:#6E6C88;white-space:nowrap;">{g['label']}</div>
+            </div>
+            """
+        )
+
+    legend_html = "".join(
+        f"""
+        <div style="display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:#4B4963;">
+            <span style="width:9px;height:9px;border-radius:50%;background:{s['color']};display:inline-block;"></span>
+            <span>{s['label']}</span>
+        </div>
+        """
+        for s in series_meta
+    )
+
+    html_block = f"""
+    <div style="
+        background:#FFFFFF;
+        border:1px solid #E6E4F2;
+        border-radius:20px;
+        padding:20px 22px 18px 22px;
+        box-shadow:0 8px 24px rgba(18,17,39,0.04);
+        font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+        margin-bottom:4px;
+    ">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px;">
+            <div>
+                <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.25;">{title}</div>
+                <div style="font-size:12.5px;color:#7A7894;margin-top:3px;">{subtitle}</div>
+            </div>
+            <div style="
+                background:#FFFFFF;
+                border:1px solid #E6E4F2;
+                border-radius:11px;
+                padding:6px 13px;
+                font-size:12px;
+                font-weight:600;
+                color:#121127;
+                box-shadow:0 2px 6px rgba(18,17,39,0.03);
+                white-space:nowrap;
+            ">{pill_label}</div>
+        </div>
+
+        <div style="position:relative;padding-bottom:6px;">
+            <div style="display:flex;flex-direction:column;">
+                {''.join(grid_rows_html)}
+            </div>
+            <div style="
+                position:absolute;
+                top:18px;
+                left:46px;
+                right:0;
+                display:flex;
+                align-items:flex-end;
+                justify-content:space-around;
+                gap:8px;
+            ">
+                {''.join(group_cols_html)}
+            </div>
+        </div>
+
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:18px;margin-top:16px;padding-top:4px;">
+            {legend_html}
+        </div>
+    </div>
+    """
+
+    components.html(_compact_html(html_block), height=325)
+
+
 def render_dashboard_header(
     breadcrumb: str,
     title: str,

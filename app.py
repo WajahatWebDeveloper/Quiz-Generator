@@ -408,42 +408,49 @@ def render_user_dashboard() -> None:
     best_score = round(max((a["score_percentage"] for a in attempts), default=0.0), 1)
     total_points = sum(a["points_earned"] for a in attempts)
 
-    user_groups = [
-        (
-            "Workspace",
-            [
-                ("⊞", "Overview"),
-                ("🔎", "Explore Quizzes"),
-                ("✨", "My Quizzes"),
-                ("📜", "Quiz History"),
+    user_nodes = [
+        {"key": "Overview", "icon": "⊞", "label": "Overview"},
+        {"key": "Explore Quizzes", "icon": "🔎", "label": "Explore Quizzes", "live_ring": True},
+        {
+            "key": "My Quizzes",
+            "icon": "✨",
+            "label": "My Quizzes",
+            "children": [
+                {"key": "My Quizzes", "icon": "✦", "label": "AI Generator & Mine"},
+                {"key": "Quiz History", "icon": "📜", "label": "Quiz History"},
             ],
-        ),
-        (
-            "Progress & Insights",
-            [
-                ("🏆", "Leaderboard"),
-                ("🏅", "Achievements"),
-                ("📊", "Reports"),
+        },
+        {
+            "key": "Leaderboard",
+            "icon": "🏆",
+            "label": "Leaderboard",
+            "badge": len(badges),
+            "children": [
+                {"key": "Leaderboard", "icon": "🥇", "label": "Rankings"},
+                {"key": "Achievements", "icon": "🏅", "label": "Achievements"},
+                {"key": "Reports", "icon": "📊", "label": "Reports"},
             ],
-        ),
-        (
-            "Account",
-            [
-                ("👤", "My Profile"),
-                ("⚙️", "Settings"),
-                ("↪", "Logout"),
+        },
+        {
+            "key": "Settings",
+            "icon": "⚙️",
+            "label": "Settings",
+            "children": [
+                {"key": "My Profile", "icon": "👤", "label": "My Profile"},
+                {"key": "Settings", "icon": "⚙️", "label": "Workspace Info"},
             ],
-        ),
+        },
+        {"key": "Logout", "icon": "↪", "label": "Logout"},
     ]
 
     with st.sidebar:
-        ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · User")
-        picked = ui.render_clarvo_nav_groups(
-            user_groups,
+        ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · Quiz Studio")
+        picked = ui.render_clarvo_tree_nav(
+            user_nodes,
             active_key=st.session_state["user_section"],
             key_prefix="u_nav",
         )
-        ui.render_clarvo_goal_card("Mastery goal", total_points, 2000, unit="pts")
+        ui.render_clarvo_goal_card("Mastery goal", total_points, 2000, unit_suffix="pts")
 
     if picked == "Logout":
         auth.logout_session()
@@ -685,46 +692,67 @@ def render_admin_dashboard() -> None:
     quizzes_all = db.get_quizzes(include_private=True, include_unpublished=True, public_catalog_only=False)
     attempts_all = db.get_all_attempts_admin(limit=300)
 
-    admin_groups = [
-        (
-            "Analytics & People",
-            [
-                ("⊞", "Overview"),
-                ("📡", "Live Analytics"),
-                ("👥", "Audience"),
-                ("🛡️", "Manage Users"),
+    admin_nodes = [
+        {"key": "Overview", "icon": "⊞", "label": "Overview"},
+        {"key": "Live Analytics", "icon": "📡", "label": "Live Analytics", "live_ring": True},
+        {
+            "key": "Audience",
+            "icon": "👥",
+            "label": "Audience",
+            "children": [
+                {"key": "Audience", "icon": "👤", "label": "Registered Users"},
+                {"key": "Manage Users", "icon": "🛡️", "label": "Manage Users"},
+                {"key": "User Plans", "icon": "💳", "label": "User Plans"},
             ],
-        ),
-        (
-            "Quizzes & Growth",
-            [
-                ("📚", "Quiz Library"),
-                ("✨", "Create Quiz"),
-                ("🏷️", "Quiz Categories"),
-                ("📣", "Campaigns"),
-                ("👑", "User Plans"),
+        },
+        {
+            "key": "Quiz Library",
+            "icon": "🎬",
+            "label": "Quiz Library",
+            "children": [
+                {"key": "Quiz Library", "icon": "📚", "label": "All Quizzes"},
+                {"key": "Create Quiz", "icon": "✨", "label": "Create Quiz"},
+                {"key": "Quiz Categories", "icon": "🏷️", "label": "Categories"},
             ],
-        ),
-        (
-            "System & AI",
-            [
-                ("📊", "Reports"),
-                ("📝", "Quiz Attempts"),
-                ("⚡", "Groq AI Settings"),
-                ("⚙️", "Platform Settings"),
-                ("↪", "Logout"),
+        },
+        {
+            "key": "Campaigns",
+            "icon": "◎",
+            "label": "Campaigns",
+            "badge": len(quizzes_all),
+            "children": [
+                {"key": "Campaigns", "icon": "🔗", "label": "Share Links"},
+                {"key": "Quiz Attempts", "icon": "📝", "label": "Quiz Attempts"},
             ],
-        ),
+        },
+        {
+            "key": "Reports",
+            "icon": "📊",
+            "label": "Reports",
+            "children": [
+                {"key": "Reports", "icon": "📈", "label": "Analytics & CSV"},
+            ],
+        },
+        {
+            "key": "Settings",
+            "icon": "⚙️",
+            "label": "Settings",
+            "children": [
+                {"key": "Groq AI Settings", "icon": "⚡", "label": "Groq AI Settings"},
+                {"key": "Platform Settings", "icon": "⚙️", "label": "General Settings"},
+            ],
+        },
+        {"key": "Logout", "icon": "↪", "label": "Logout"},
     ]
 
     with st.sidebar:
-        ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · Admin")
-        picked = ui.render_clarvo_nav_groups(
-            admin_groups,
+        ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · Admin Studio")
+        picked = ui.render_clarvo_tree_nav(
+            admin_nodes,
             active_key=st.session_state["admin_section"],
             key_prefix="a_nav",
         )
-        ui.render_clarvo_goal_card("Attempt target", stats["total_attempts"], 100, unit="pts")
+        ui.render_clarvo_goal_card("Attempt goal", stats["total_attempts"], 100, unit_suffix="runs")
 
     if picked == "Logout":
         auth.logout_session()

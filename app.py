@@ -111,6 +111,53 @@ def _build_performance_points(attempts_all: list[dict]) -> list[dict]:
     ]
 
 
+def _build_latest_users_feed(users_all: list[dict]) -> list[dict]:
+    feed = []
+    for u in (users_all or [])[:5]:
+        name = u.get("full_name") or u.get("username") or "User"
+        role_lbl = "Admin" if u.get("role") == "admin" else "Learner"
+        feed.append(
+            {
+                "actor": name,
+                "action": f"registered as {role_lbl} ({u.get('email', '')})",
+                "timestamp": u.get("created_at", ""),
+            }
+        )
+    return feed
+
+
+def _build_completed_quizzes_feed(attempts_all: list[dict]) -> list[dict]:
+    feed = []
+    for att in (attempts_all or [])[:5]:
+        actor = att.get("username") or "Learner"
+        score_val = float(att.get("score_percentage", 0.0) or 0.0)
+        q_title = att.get("quiz_title") or "Quiz"
+        feed.append(
+            {
+                "actor": actor,
+                "action": f"scored {score_val:.1f}% on {q_title}",
+                "timestamp": att.get("completed_at", ""),
+            }
+        )
+    return feed
+
+
+def _build_created_quizzes_feed(quizzes_all: list[dict]) -> list[dict]:
+    feed = []
+    for qz in (quizzes_all or [])[:5]:
+        title = qz.get("title") or "Quiz"
+        cat = qz.get("category") or "General"
+        diff = qz.get("difficulty") or "Medium"
+        feed.append(
+            {
+                "actor": title,
+                "action": f"created in {cat} ({diff})",
+                "timestamp": qz.get("created_at", ""),
+            }
+        )
+    return feed
+
+
 # ==================== SHARED QUIZ LANDING + LOGIN GATE ====================
 def render_shared_quiz_gate(slug: str) -> None:
     quiz = db.get_quiz_with_questions_by_slug(slug)
@@ -568,22 +615,26 @@ def render_user_dashboard() -> None:
 
         a1, a2 = st.columns(2)
         with a1:
-            with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>🕒 Recent Quiz Activity</div>", unsafe_allow_html=True)
-                for act in attempts[:5]:
-                    st.markdown(
-                        f"- **{act['quiz_title']}** — `{act['score_percentage']:.1f}%` (`+{act['points_earned']} pts`) • {act['completed_at'][:10]}"
-                    )
-                if not attempts:
-                    st.caption("No attempts yet.")
+            u_act_items = [
+                {
+                    "actor": act.get("quiz_title", "Quiz"),
+                    "action": f"scored {float(act.get('score_percentage', 0.0)):.1f}% (+{int(act.get('points_earned', 0))} pts)",
+                    "timestamp": act.get("completed_at", ""),
+                }
+                for act in attempts[:5]
+            ]
+            ui.render_activity_feed_card("Recent Quiz Activity", u_act_items, "No attempts yet.")
 
         with a2:
-            with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>🏅 Recent Achievements</div>", unsafe_allow_html=True)
-                for b in badges[:5]:
-                    st.markdown(f"- **🏅 {b['badge_title']}** — {b['badge_description']}")
-                if not badges:
-                    st.caption("Complete quizzes to unlock badges.")
+            u_badge_items = [
+                {
+                    "actor": b.get("badge_title", "Badge"),
+                    "action": f"unlocked — {b.get('badge_description', '')}",
+                    "timestamp": b.get("awarded_at", ""),
+                }
+                for b in badges[:5]
+            ]
+            ui.render_activity_feed_card("Recent Achievements", u_badge_items, "Complete quizzes to unlock badges.")
 
         st.subheader("💡 Recommended Quizzes")
         _render_quiz_cards(public_quizzes[:4], "u_rec")
@@ -871,22 +922,25 @@ def render_admin_dashboard() -> None:
 
         r1, r2, r3 = st.columns(3)
         with r1:
-            with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>🆕 Latest Registered Users</div>", unsafe_allow_html=True)
-                for u in users_all[:5]:
-                    st.markdown(f"- **{u['username']}** (`{u['email']}`) — `{u['role']}`")
+            ui.render_activity_feed_card(
+                "Latest Registered Users",
+                _build_latest_users_feed(users_all),
+                "No registered users yet.",
+            )
 
         with r2:
-            with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>🕒 Recently Completed Quizzes</div>", unsafe_allow_html=True)
-                for att in attempts_all[:5]:
-                    st.markdown(f"- **{att['username']}** scored `{att['score_percentage']:.1f}%` on **{att['quiz_title']}**")
+            ui.render_activity_feed_card(
+                "Recently Completed Quizzes",
+                _build_completed_quizzes_feed(attempts_all),
+                "No completed quizzes yet.",
+            )
 
         with r3:
-            with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>📚 Recently Created Quizzes</div>", unsafe_allow_html=True)
-                for qz in quizzes_all[:5]:
-                    st.markdown(f"- **{qz['title']}** ({qz['category']} • {qz['difficulty']})")
+            ui.render_activity_feed_card(
+                "Recently Created Quizzes",
+                _build_created_quizzes_feed(quizzes_all),
+                "No quizzes created yet.",
+            )
 
     elif picked == "Live Analytics":
         if attempts_all:

@@ -18,7 +18,7 @@ load_dotenv()
 DEFAULT_GROQ_KEY = os.getenv("GROQ_API_KEY", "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")
 
 st.set_page_config(
-    page_title="Clarvo Quiz — AI Quiz Management Platform",
+    page_title="Ai Quiz — AI Quiz Management Platform",
     page_icon="◎",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -134,6 +134,7 @@ def _build_completed_quizzes_feed(attempts_all: list[dict]) -> list[dict]:
         q_title = att.get("quiz_title") or "Quiz"
         feed.append(
             {
+                "icon": "fa-solid fa-circle-check",
                 "actor": actor,
                 "action": f"scored {score_val:.1f}% on {q_title}",
                 "timestamp": att.get("completed_at", ""),
@@ -150,6 +151,7 @@ def _build_created_quizzes_feed(quizzes_all: list[dict]) -> list[dict]:
         diff = qz.get("difficulty") or "Medium"
         feed.append(
             {
+                "icon": "fa-solid fa-wand-magic-sparkles",
                 "actor": title,
                 "action": f"created in {cat} ({diff})",
                 "timestamp": qz.get("created_at", ""),
@@ -164,7 +166,7 @@ def render_shared_quiz_gate(slug: str) -> None:
     st.markdown(
         """
         <div class="clarvo-header-banner">
-            <div class="clarvo-breadcrumb">Clarvo &rsaquo; Campaigns &rsaquo; Shared Quiz</div>
+            <div class="clarvo-breadcrumb">Ai Quiz &rsaquo; Campaigns &rsaquo; Shared Quiz</div>
             <div class="clarvo-tag">DIRECT QUIZ LINK</div>
             <h2 style="margin:0;color:#121127;">Direct Quiz Access</h2>
         </div>
@@ -206,12 +208,12 @@ def render_shared_quiz_gate(slug: str) -> None:
 
 # ==================== AUTHENTICATION SCREEN ====================
 def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
-    platform_name = db.get_setting("platform_name", "Clarvo Quiz")
+    platform_name = db.get_setting("platform_name", "Ai Quiz")
     st.markdown(
         f"""
         <div class="clarvo-header-banner">
-            <div class="clarvo-breadcrumb">Clarvo &rsaquo; Authentication</div>
-            <div class="clarvo-tag">CLARVO LIGHT WORKSPACE</div>
+            <div class="clarvo-breadcrumb">Ai Quiz &rsaquo; Authentication</div>
+            <div class="clarvo-tag">AI QUIZ LIGHT WORKSPACE</div>
             <h1 style="margin:0 0 0.35rem 0;color:#121127;">{platform_name}</h1>
             <p style="margin:0;color:#64627E;">
                 Sign in or create an account to access your personalized quiz workspace, take timed AI quizzes,
@@ -293,7 +295,7 @@ def render_active_quiz_runner() -> None:
     st.markdown(
         f"""
         <div class="clarvo-header-banner">
-            <div class="clarvo-breadcrumb">Clarvo &rsaquo; Active Quiz</div>
+            <div class="clarvo-breadcrumb">Ai Quiz &rsaquo; Active Quiz</div>
             <div class="clarvo-tag">{quiz['category']} &bull; {quiz['difficulty']}</div>
             <h2 style="margin:0 0 0.3rem 0;color:#121127;">{quiz['title']}</h2>
             <p style="margin:0;color:#64627E;">{quiz.get('description', '')}</p>
@@ -547,7 +549,7 @@ def render_user_dashboard() -> None:
     ]
 
     with st.sidebar:
-        ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · Quiz Studio")
+        ui.render_clarvo_sidebar_header("Ai Quiz", f"@{user['username']} · Quiz Studio")
         picked = ui.render_clarvo_tree_nav(
             user_nodes,
             active_key=st.session_state["user_section"],
@@ -565,7 +567,7 @@ def render_user_dashboard() -> None:
 
     display_name = user.get("full_name") or user["username"]
     ui.render_dashboard_header(
-        breadcrumb=f"Clarvo &rsaquo; {picked}",
+        breadcrumb=f"Ai Quiz &rsaquo; {picked}",
         title=f"Welcome back, {display_name}" if picked == "Overview" else picked,
         subtitle=f"{total_taken} quizzes completed &bull; {total_points:,} mastery points &bull; {len(badges)} badges",
         display_name=display_name,
@@ -617,6 +619,7 @@ def render_user_dashboard() -> None:
         with a1:
             u_act_items = [
                 {
+                    "icon": "fa-solid fa-circle-check",
                     "actor": act.get("quiz_title", "Quiz"),
                     "action": f"scored {float(act.get('score_percentage', 0.0)):.1f}% (+{int(act.get('points_earned', 0))} pts)",
                     "timestamp": act.get("completed_at", ""),
@@ -628,6 +631,7 @@ def render_user_dashboard() -> None:
         with a2:
             u_badge_items = [
                 {
+                    "icon": "fa-solid fa-award",
                     "actor": b.get("badge_title", "Badge"),
                     "action": f"unlocked — {b.get('badge_description', '')}",
                     "timestamp": b.get("awarded_at", ""),
@@ -783,9 +787,9 @@ def render_user_dashboard() -> None:
                     st.error(msg)
 
     elif picked == "Settings":
-        st.info("Clarvo Light workspace is active with frosted-glass light cards and royal violet accents.")
+        st.info("Ai Quiz Light workspace is active with frosted-glass light cards and royal violet accents.")
 
-    ui.render_footer(db.get_setting("platform_name", "Clarvo Quiz"))
+    ui.render_footer(db.get_setting("platform_name", "Ai Quiz"))
 
 
 # ==================== ADMIN DASHBOARD ====================
@@ -853,7 +857,7 @@ def render_admin_dashboard() -> None:
     ]
 
     with st.sidebar:
-        ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · Admin Studio")
+        ui.render_clarvo_sidebar_header("Ai Quiz", f"@{user['username']} · Admin Studio")
         picked = ui.render_clarvo_tree_nav(
             admin_nodes,
             active_key=st.session_state["admin_section"],
@@ -871,7 +875,7 @@ def render_admin_dashboard() -> None:
 
     display_name = user.get("full_name") or user["username"]
     ui.render_dashboard_header(
-        breadcrumb=f"Clarvo &rsaquo; {picked}",
+        breadcrumb=f"Ai Quiz &rsaquo; {picked}",
         title=f"Good afternoon, {display_name}" if picked == "Overview" else picked,
         subtitle=f"{stats['total_users']} users &bull; {stats['total_quizzes']} quizzes &bull; {stats['total_attempts']} attempts recorded",
         display_name=display_name,
@@ -933,6 +937,7 @@ def render_admin_dashboard() -> None:
                 "Recently Completed Quizzes",
                 _build_completed_quizzes_feed(attempts_all),
                 "No completed quizzes yet.",
+                default_icon="fa-solid fa-circle-check",
             )
 
         with r3:
@@ -940,6 +945,7 @@ def render_admin_dashboard() -> None:
                 "Recently Created Quizzes",
                 _build_created_quizzes_feed(quizzes_all),
                 "No quizzes created yet.",
+                default_icon="fa-solid fa-wand-magic-sparkles",
             )
 
     elif picked == "Live Analytics":
@@ -1221,7 +1227,7 @@ def render_admin_dashboard() -> None:
 
     elif picked == "Platform Settings":
         with st.form("gen_settings_form"):
-            pname = st.text_input("Platform Name", value=db.get_setting("platform_name", "Clarvo Quiz"))
+            pname = st.text_input("Platform Name", value=db.get_setting("platform_name", "Ai Quiz"))
             base_url = st.text_input("Public Base URL (optional, e.g. https://yourapp.streamlit.app)", value=st.session_state.get("public_base_url", ""))
             def_tl = st.number_input("Default Quiz Timer (seconds)", 30, 7200, int(db.get_setting("default_time_limit", "300")))
             def_pass = st.number_input("Default Passing Score (%)", 0, 100, int(db.get_setting("default_passing_score", "60")))
@@ -1238,7 +1244,7 @@ def render_admin_dashboard() -> None:
                 st.session_state["public_base_url"] = base_url.strip()
                 st.success("General settings saved.")
 
-    ui.render_footer(db.get_setting("platform_name", "Clarvo Quiz"))
+    ui.render_footer(db.get_setting("platform_name", "Ai Quiz"))
 
 
 # ==================== TOP-LEVEL ROUTING & ROLE ENFORCEMENT ====================

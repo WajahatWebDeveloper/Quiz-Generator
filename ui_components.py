@@ -1,10 +1,11 @@
+import textwrap
 from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
 
 def inject_clarvo_light_theme() -> None:
-    st.markdown(
+    css = textwrap.dedent(
         """
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
         <style>
@@ -25,7 +26,6 @@ def inject_clarvo_light_theme() -> None:
             z-index: 999 !important;
         }
 
-        /* Always keep Sidebar Open / Close toggle visible */
         [data-testid="stSidebarCollapsedControl"],
         [data-testid="stExpandSidebarButton"],
         [data-testid="stSidebarCollapseButton"],
@@ -74,7 +74,6 @@ def inject_clarvo_light_theme() -> None:
             color: #121127 !important;
         }
 
-        /* Clarvo Light Sidebar Shell */
         [data-testid="stSidebar"],
         [data-testid="stSidebar"] > div,
         [data-testid="stSidebarContent"] {
@@ -90,7 +89,6 @@ def inject_clarvo_light_theme() -> None:
             padding-right: 0.9rem;
         }
 
-        /* Hide Share / Deploy / Manage App chrome */
         [data-testid="stToolbarActions"],
         [data-testid="stHeaderActionElements"],
         [data-testid="stDeployButton"],
@@ -107,7 +105,6 @@ def inject_clarvo_light_theme() -> None:
             pointer-events: none !important;
         }
 
-        /* Typography & Widgets */
         h1, h2, h3, h4, h5, h6, p, span, li, label, div,
         [data-testid="stMarkdownContainer"] p,
         [data-testid="stMarkdownContainer"] li,
@@ -213,7 +210,6 @@ def inject_clarvo_light_theme() -> None:
             color: #121127 !important;
         }
 
-        /* Clarvo Brand Header */
         .clarvo-brand-row {
             display: flex;
             align-items: center;
@@ -264,7 +260,6 @@ def inject_clarvo_light_theme() -> None:
             flex-shrink: 0;
         }
 
-        /* Sidebar Navigation Pills — Left Aligned */
         [data-testid="stSidebar"] div[data-testid="stButton"] > button,
         [data-testid="stSidebar"] button {
             width: 100% !important;
@@ -316,7 +311,6 @@ def inject_clarvo_light_theme() -> None:
             font-weight: 700 !important;
         }
 
-        /* Sub-items inside expanded sidebar groups */
         .clarvo-sub-spacer {
             padding-left: 14px;
             border-left: 2px solid #E4E1F4;
@@ -350,7 +344,6 @@ def inject_clarvo_light_theme() -> None:
             margin-top: 12px;
         }
 
-        /* Main Action Buttons */
         .stButton > button[kind="primary"],
         .stFormSubmitButton > button[kind="primary"],
         .stDownloadButton > button[kind="primary"] {
@@ -392,7 +385,6 @@ def inject_clarvo_light_theme() -> None:
             -webkit-text-fill-color: #121127 !important;
         }
 
-        /* Dark Bottom Goal Card */
         .clarvo-goal-card {
             background: #141229;
             border: 1px solid #262346;
@@ -419,7 +411,6 @@ def inject_clarvo_light_theme() -> None:
             transition: width 0.25s ease;
         }
 
-        /* Dashboard Cards & Header */
         .clarvo-header-banner {
             background: #FFFFFF;
             border: 1px solid #E6E4F2;
@@ -547,9 +538,9 @@ def inject_clarvo_light_theme() -> None:
             text-align: center;
         }
         </style>
-        """,
-        unsafe_allow_html=True,
-    )
+        """
+    ).strip()
+    st.markdown(css, unsafe_allow_html=True)
 
 
 def build_avatar_data_uri(name: str, avatar_url: str = "") -> str:
@@ -569,16 +560,7 @@ def build_avatar_data_uri(name: str, avatar_url: str = "") -> str:
 
 def render_clarvo_sidebar_header(brand_name: str = "Clarvo", status_text: str = "Quiz Studio · Active") -> None:
     st.markdown(
-        f"""
-        <div class="clarvo-brand-row">
-            <div class="clarvo-brand-badge"><i class="fa-solid fa-gauge-high"></i></div>
-            <div class="clarvo-brand-title">{brand_name}</div>
-        </div>
-        <div class="clarvo-sub-status">
-            <span class="clarvo-live-dot"></span>
-            <span>{status_text}</span>
-        </div>
-        """,
+        f"""<div class="clarvo-brand-row"><div class="clarvo-brand-badge"><i class="fa-solid fa-gauge-high"></i></div><div class="clarvo-brand-title">{brand_name}</div></div><div class="clarvo-sub-status"><span class="clarvo-live-dot"></span><span>{status_text}</span></div>""",
         unsafe_allow_html=True,
     )
 
@@ -658,30 +640,7 @@ def render_clarvo_tree_nav(
 
     items_js = ",\n".join(f'"{k}": "{v}"' for k, v in icon_map.items())
     components.html(
-        f"""
-        <script>
-        (function() {{
-            const icons = {{ {items_js} }};
-            const doc = window.parent.document;
-            const btns = doc.querySelectorAll('[data-testid="stSidebar"] button');
-            btns.forEach(btn => {{
-                const p = btn.querySelector('p');
-                if (!p) return;
-                const txt = p.innerText.trim();
-                const cls = icons[txt];
-                if (!cls) return;
-                if (!p.querySelector('i.fa-clarvo-nav')) {{
-                    const i = doc.createElement('i');
-                    i.className = cls + ' fa-clarvo-nav';
-                    i.style.marginRight = '10px';
-                    i.style.width = '16px';
-                    i.style.textAlign = 'center';
-                    p.prepend(i);
-                }}
-            }});
-        }})();
-        </script>
-        """,
+        f"""<script>(function(){{const icons={{{items_js}}};const doc=window.parent.document;doc.querySelectorAll('[data-testid="stSidebar"] button').forEach(btn=>{{const p=btn.querySelector('p');if(!p)return;const txt=p.innerText.trim();const cls=icons[txt];if(!cls)return;if(!p.querySelector('i.fa-clarvo-nav')){{const i=doc.createElement('i');i.className=cls+' fa-clarvo-nav';i.style.marginRight='10px';i.style.width='16px';i.style.textAlign='center';p.prepend(i);}}}});}})();</script>""",
         height=0,
     )
 
@@ -697,18 +656,7 @@ def render_clarvo_goal_card(
     safe_target = max(1, target_val)
     pct = max(4, min(100, int((current_val / safe_target) * 100)))
     st.markdown(
-        f"""
-        <div class="clarvo-goal-card">
-            <div style="font-size:0.8rem;color:#B7B5CC !important;-webkit-text-fill-color:#B7B5CC !important;font-weight:600;"><i class="fa-solid fa-bullseye" style="margin-right:6px;"></i>{label}</div>
-            <div style="margin-top:8px;">
-                <span style="font-size:1.55rem;font-weight:800;color:#FFFFFF !important;-webkit-text-fill-color:#FFFFFF !important;">{current_val:,}</span>
-                <span style="font-size:0.82rem;color:#9593AD !important;-webkit-text-fill-color:#9593AD !important;"> / {safe_target:,} {unit_suffix}</span>
-            </div>
-            <div class="clarvo-goal-track">
-                <div class="clarvo-goal-fill" style="width:{pct}%;"></div>
-            </div>
-        </div>
-        """,
+        f"""<div class="clarvo-goal-card"><div style="font-size:0.8rem;color:#B7B5CC !important;-webkit-text-fill-color:#B7B5CC !important;font-weight:600;"><i class="fa-solid fa-bullseye" style="margin-right:6px;"></i>{label}</div><div style="margin-top:8px;"><span style="font-size:1.55rem;font-weight:800;color:#FFFFFF !important;-webkit-text-fill-color:#FFFFFF !important;">{current_val:,}</span><span style="font-size:0.82rem;color:#9593AD !important;-webkit-text-fill-color:#9593AD !important;"> / {safe_target:,} {unit_suffix}</span></div><div class="clarvo-goal-track"><div class="clarvo-goal-fill" style="width:{pct}%;"></div></div></div>""",
         unsafe_allow_html=True,
     )
 
@@ -725,24 +673,7 @@ def render_dashboard_header(
     avatar_src = build_avatar_data_uri(display_name, avatar_url)
     notif_text = f"{badge_count} alerts" if badge_count else "Up to date"
     st.markdown(
-        f"""
-        <div class="clarvo-header-banner">
-            <div class="clarvo-breadcrumb">{breadcrumb}</div>
-            <div class="clarvo-header-top">
-                <div>
-                    <h1 style="margin:0 0 0.25rem 0;color:#121127;">{title}</h1>
-                    <p style="margin:0;color:#64627E;">{subtitle}</p>
-                </div>
-                <div class="clarvo-user-pill">
-                    <img class="clarvo-avatar-img" src="{avatar_src}" alt="Profile avatar" />
-                    <div>
-                        <div style="font-size:0.84rem;font-weight:700;color:#121127;line-height:1.15;">{display_name}</div>
-                        <div style="font-size:0.71rem;color:#64627E;">{role_label} &bull; <i class="fa-regular fa-bell"></i> {notif_text}</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        """,
+        f"""<div class="clarvo-header-banner"><div class="clarvo-breadcrumb">{breadcrumb}</div><div class="clarvo-header-top"><div><h1 style="margin:0 0 0.25rem 0;color:#121127;">{title}</h1><p style="margin:0;color:#64627E;">{subtitle}</p></div><div class="clarvo-user-pill"><img class="clarvo-avatar-img" src="{avatar_src}" alt="Profile avatar" /><div><div style="font-size:0.84rem;font-weight:700;color:#121127;line-height:1.15;">{display_name}</div><div style="font-size:0.71rem;color:#64627E;">{role_label} &bull; <i class="fa-regular fa-bell"></i> {notif_text}</div></div></div></div></div>""",
         unsafe_allow_html=True,
     )
 
@@ -750,13 +681,7 @@ def render_dashboard_header(
 def render_metric_card(label: str, value: str, subtext: str = "") -> None:
     sub_html = f"<div class='clarvo-metric-sub'>{subtext}</div>" if subtext else ""
     st.markdown(
-        f"""
-        <div class="clarvo-card">
-            <div class="clarvo-metric-label">{label}</div>
-            <div class="clarvo-metric-val">{value}</div>
-            {sub_html}
-        </div>
-        """,
+        f"""<div class="clarvo-card"><div class="clarvo-metric-label">{label}</div><div class="clarvo-metric-val">{value}</div>{sub_html}</div>""",
         unsafe_allow_html=True,
     )
 
@@ -768,70 +693,7 @@ def difficulty_badge(difficulty: str) -> str:
 
 def render_live_timer(remaining_seconds: int, total_seconds: int) -> None:
     components.html(
-        f"""
-        <div id="clarvo-timer" style="
-            font-family: Inter, system-ui, -apple-system, sans-serif;
-            background: #FFFFFF;
-            border: 1px solid #DFDCF2;
-            border-radius: 14px;
-            padding: 12px 18px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            color: #121127;
-            box-shadow: 0 6px 18px rgba(18, 17, 39, 0.04);
-        ">
-            <div>
-                <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#64627E;font-weight:700;">Countdown Timer</div>
-                <div id="clock" style="font-size:24px;font-weight:800;color:#5B3FD9;">--:--</div>
-            </div>
-            <div id="warn" style="font-size:13px;font-weight:600;color:#4B4963;">
-                Quiz auto-submits when time reaches 00:00
-            </div>
-        </div>
-        <script>
-            let rem = {max(0, int(remaining_seconds))};
-            const total = {max(1, int(total_seconds))};
-            const clockEl = document.getElementById("clock");
-            const warnEl = document.getElementById("warn");
-            const boxEl = document.getElementById("clarvo-timer");
-
-            function fmt(s) {{
-                const m = Math.floor(s / 60);
-                const sec = s % 60;
-                return String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
-            }}
-
-            function tick() {{
-                clockEl.textContent = fmt(rem);
-                if (rem <= 30 && rem > 0) {{
-                    clockEl.style.color = "#DC2626";
-                    boxEl.style.borderColor = "#FCA5A5";
-                    warnEl.style.color = "#DC2626";
-                    warnEl.textContent = "Warning: Under 30 seconds remaining!";
-                }} else if (rem <= Math.floor(total * 0.25) && rem > 0) {{
-                    clockEl.style.color = "#D97706";
-                    warnEl.style.color = "#B45309";
-                    warnEl.textContent = "Time is running low!";
-                }}
-                if (rem <= 0) {{
-                    clockEl.textContent = "00:00";
-                    warnEl.textContent = "Time expired — auto-submitting...";
-                    const btns = window.parent.document.querySelectorAll("button");
-                    for (const b of btns) {{
-                        if (b.innerText && b.innerText.includes("Submit Quiz")) {{
-                            b.click();
-                            break;
-                        }}
-                    }}
-                    return;
-                }}
-                rem -= 1;
-                setTimeout(tick, 1000);
-            }}
-            tick();
-        </script>
-        """,
+        f"""<div id="clarvo-timer" style="font-family:Inter,system-ui,-apple-system,sans-serif;background:#FFFFFF;border:1px solid #DFDCF2;border-radius:14px;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;color:#121127;box-shadow:0 6px 18px rgba(18,17,39,0.04);"><div><div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#64627E;font-weight:700;">Countdown Timer</div><div id="clock" style="font-size:24px;font-weight:800;color:#5B3FD9;">--:--</div></div><div id="warn" style="font-size:13px;font-weight:600;color:#4B4963;">Quiz auto-submits when time reaches 00:00</div></div><script>let rem={max(0,int(remaining_seconds))};const total={max(1,int(total_seconds))};const clockEl=document.getElementById("clock");const warnEl=document.getElementById("warn");const boxEl=document.getElementById("clarvo-timer");function fmt(s){{const m=Math.floor(s/60);const sec=s%60;return String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");}}function tick(){{clockEl.textContent=fmt(rem);if(rem<=30&&rem>0){{clockEl.style.color="#DC2626";boxEl.style.borderColor="#FCA5A5";warnEl.style.color="#DC2626";warnEl.textContent="Warning: Under 30 seconds remaining!";}}else if(rem<=Math.floor(total*0.25)&&rem>0){{clockEl.style.color="#D97706";warnEl.style.color="#B45309";warnEl.textContent="Time is running low!";}}if(rem<=0){{clockEl.textContent="00:00";warnEl.textContent="Time expired — auto-submitting...";const btns=window.parent.document.querySelectorAll("button");for(const b of btns){{if(b.innerText&&b.innerText.includes("Submit Quiz")){{b.click();break;}}}}return;}}rem-=1;setTimeout(tick,1000);}}tick();</script>""",
         height=82,
     )
 
@@ -845,10 +707,6 @@ def build_share_url(slug: str) -> str:
 
 def render_footer(platform_name: str = "Clarvo Quiz") -> None:
     st.markdown(
-        f"""
-        <div class="clarvo-footer">
-            <strong>{platform_name}</strong> &bull; AI Quiz Management System &bull; Clarvo Light Workspace
-        </div>
-        """,
+        f"""<div class="clarvo-footer"><strong>{platform_name}</strong> &bull; AI Quiz Management System &bull; Clarvo Light Workspace</div>""",
         unsafe_allow_html=True,
     )

@@ -55,6 +55,51 @@ def launch_quiz(quiz_payload: dict) -> None:
     st.rerun()
 
 
+def _build_registration_growth_payload(users_all: list[dict]) -> tuple[list[dict], list[dict]]:
+    series_meta = [
+        {"key": "signups", "label": "Signups", "color": "#1E1B3A"},
+        {"key": "active", "label": "Active", "color": "#5445D6"},
+        {"key": "learners", "label": "Learners", "color": "#6C9EF8"},
+        {"key": "admins", "label": "Admins", "color": "#4CE0B3"},
+    ]
+
+    if not users_all:
+        return [
+            {"label": "Mon", "signups": 0, "active": 0, "learners": 0, "admins": 0},
+            {"label": "Tue", "signups": 0, "active": 0, "learners": 0, "admins": 0},
+            {"label": "Wed", "signups": 0, "active": 0, "learners": 0, "admins": 0},
+            {"label": "Thu", "signups": 0, "active": 0, "learners": 0, "admins": 0},
+        ], series_meta
+
+    df_u = pd.DataFrame(users_all).copy()
+    df_u["Period"] = df_u["created_at"].astype(str).str[:7]
+    periods = sorted(df_u["Period"].dropna().unique().tolist())[-6:]
+
+    groups = []
+    for p in periods:
+        sub = df_u[df_u["Period"] == p]
+        signups = int(len(sub))
+        active = int((sub.get("is_active", 1) == 1).sum())
+        learners = int((sub.get("role", "user") == "user").sum())
+        admins = int((sub.get("role", "user") == "admin").sum())
+        try:
+            dt_obj = datetime.strptime(p, "%Y-%m")
+            lbl = dt_obj.strftime("%b")
+        except Exception:
+            lbl = p
+        groups.append(
+            {
+                "label": lbl,
+                "signups": signups,
+                "active": active,
+                "learners": learners,
+                "admins": admins,
+            }
+        )
+
+    return groups, series_meta
+
+
 # ==================== SHARED QUIZ LANDING + LOGIN GATE ====================
 def render_shared_quiz_gate(slug: str) -> None:
     quiz = db.get_quiz_with_questions_by_slug(slug)
@@ -795,12 +840,14 @@ def render_admin_dashboard() -> None:
 
         g1, g2 = st.columns(2)
         with g1:
-            with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>📈 User Registration Growth</div>", unsafe_allow_html=True)
-                if users_all:
-                    df_u = pd.DataFrame(users_all)
-                    df_u["Date"] = df_u["created_at"].str[:10]
-                    st.bar_chart(df_u.groupby("Date").size(), height=215, color="#5B3FD9")
+            groups_data, series_defs = _build_registration_growth_payload(users_all)
+            ui.render_registration_growth_card(
+                groups=groups_data,
+                series_meta=series_defs,
+                title="User Registration Growth",
+                subtitle="Account signups by period",
+                pill_label="Growth",
+            )
 
         with g2:
             with st.container(border=True):

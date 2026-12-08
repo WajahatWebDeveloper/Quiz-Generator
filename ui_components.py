@@ -6,15 +6,23 @@ def inject_clarvo_light_theme() -> None:
     st.markdown(
         """
         <style>
-        .stApp {
-            background-color: #F4F3FA;
-            color: #121127;
+        /* Force Light Color Scheme across browser & Streamlit widgets */
+        :root, .stApp {
+            color-scheme: light !important;
+            background-color: #F4F3FA !important;
+            color: #121127 !important;
             font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
 
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"] {
+            background-color: #F4F3FA !important;
+            color: #121127 !important;
+        }
+
         [data-testid="stSidebar"] {
-            background-color: #FFFFFF;
-            border-right: 1px solid #E6E4F2;
+            background-color: #FFFFFF !important;
+            border-right: 1px solid #E6E4F2 !important;
         }
 
         [data-testid="stSidebar"] .block-container {
@@ -22,6 +30,85 @@ def inject_clarvo_light_theme() -> None:
             padding-bottom: 1.25rem;
         }
 
+        /* Headings, Paragraphs, Labels & Metrics */
+        h1, h2, h3, h4, h5, h6, p, span, li,
+        [data-testid="stWidgetLabel"] label,
+        [data-testid="stWidgetLabel"] p,
+        [data-testid="stMetricLabel"] p,
+        [data-testid="stMetricValue"] div {
+            color: #121127 !important;
+        }
+
+        [data-testid="stCaptionContainer"] p {
+            color: #64627E !important;
+        }
+
+        /* Inline code pills (emails, roles, scores) */
+        code {
+            background-color: #EFECFB !important;
+            color: #4C32C2 !important;
+            border: 1px solid #DDD6FE !important;
+            border-radius: 6px !important;
+            padding: 2px 6px !important;
+            font-weight: 600 !important;
+        }
+
+        /* Forms, Expanders & Tabs */
+        [data-testid="stForm"],
+        [data-testid="stExpander"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #E6E4F2 !important;
+            border-radius: 16px !important;
+            box-shadow: 0 6px 20px rgba(21, 19, 43, 0.04) !important;
+        }
+
+        .stTabs [data-baseweb="tab-list"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #E6E4F2 !important;
+            border-radius: 12px !important;
+            padding: 4px !important;
+            gap: 4px !important;
+        }
+
+        .stTabs [data-baseweb="tab"] {
+            color: #64627E !important;
+            border-radius: 9px !important;
+            font-weight: 600 !important;
+        }
+
+        .stTabs [aria-selected="true"] {
+            background-color: #EFECFB !important;
+            color: #5B3FD9 !important;
+        }
+
+        /* Text, Number, Textarea & Select Inputs */
+        [data-testid="stTextInput"] input,
+        [data-testid="stTextArea"] textarea,
+        [data-testid="stNumberInput"] input,
+        [data-baseweb="input"],
+        [data-baseweb="base-input"],
+        [data-baseweb="select"] > div {
+            background-color: #FFFFFF !important;
+            color: #121127 !important;
+            border-color: #DCD8F0 !important;
+            border-radius: 10px !important;
+        }
+
+        [data-testid="stNumberInput"] button {
+            background-color: #F4F3FA !important;
+            color: #121127 !important;
+            border-color: #DCD8F0 !important;
+        }
+
+        /* Alerts (Warning, Info, Success, Error) */
+        [data-testid="stAlert"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #E6E4F2 !important;
+            border-radius: 12px !important;
+            color: #121127 !important;
+        }
+
+        /* Clarvo Brand & Sidebar */
         .clarvo-brand-card {
             display: flex;
             align-items: center;
@@ -39,7 +126,7 @@ def inject_clarvo_light_theme() -> None:
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #FFFFFF;
+            color: #FFFFFF !important;
             font-weight: 800;
             font-size: 16px;
             box-shadow: 0 6px 14px rgba(91, 63, 217, 0.25);
@@ -50,7 +137,7 @@ def inject_clarvo_light_theme() -> None:
             align-items: center;
             gap: 7px;
             font-size: 0.76rem;
-            color: #64627E;
+            color: #64627E !important;
             margin-bottom: 14px;
             padding-left: 4px;
         }
@@ -67,11 +154,11 @@ def inject_clarvo_light_theme() -> None:
             font-size: 0.75rem;
             font-weight: 700;
             letter-spacing: 0.02em;
-            color: #64627E;
+            color: #64627E !important;
             margin: 4px 6px 8px 6px;
         }
 
-        /* Sidebar Navigation Pills matching Clarvo Light UI */
+        /* Sidebar Navigation Pills */
         [data-testid="stSidebar"] div[data-testid="stButton"] > button {
             width: 100%;
             text-align: left !important;
@@ -101,12 +188,12 @@ def inject_clarvo_light_theme() -> None:
             box-shadow: 0 8px 18px rgba(91, 63, 217, 0.28) !important;
         }
 
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"]:hover {
-            background: #4D32C7 !important;
+        [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] p,
+        [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] span {
             color: #FFFFFF !important;
         }
 
-        /* Main Workspace Primary Buttons */
+        /* Primary Buttons across App */
         .stButton > button[kind="primary"],
         .stFormSubmitButton > button[kind="primary"],
         .stDownloadButton > button[kind="primary"] {
@@ -118,11 +205,19 @@ def inject_clarvo_light_theme() -> None:
             box-shadow: 0 6px 16px rgba(91, 63, 217, 0.22) !important;
         }
 
-        .stButton > button[kind="primary"]:hover,
-        .stFormSubmitButton > button[kind="primary"]:hover,
-        .stDownloadButton > button[kind="primary"]:hover {
-            background: #4B31C4 !important;
-            border-color: #4B31C4 !important;
+        .stButton > button[kind="primary"] p,
+        .stFormSubmitButton > button[kind="primary"] p,
+        .stDownloadButton > button[kind="primary"] p {
+            color: #FFFFFF !important;
+        }
+
+        .stButton > button[kind="secondary"],
+        .stDownloadButton > button[kind="secondary"] {
+            background: #FFFFFF !important;
+            color: #121127 !important;
+            border: 1px solid #DCD8F0 !important;
+            border-radius: 11px !important;
+            font-weight: 600 !important;
         }
 
         .clarvo-header-banner {
@@ -136,7 +231,7 @@ def inject_clarvo_light_theme() -> None:
 
         .clarvo-breadcrumb {
             font-size: 0.78rem;
-            color: #7A7894;
+            color: #7A7894 !important;
             margin-bottom: 0.35rem;
         }
 
@@ -147,7 +242,7 @@ def inject_clarvo_light_theme() -> None:
             font-size: 0.72rem;
             font-weight: 700;
             background: #EFECFB;
-            color: #5B3FD9;
+            color: #5B3FD9 !important;
             margin-bottom: 0.45rem;
         }
 
@@ -167,17 +262,29 @@ def inject_clarvo_light_theme() -> None:
             box-shadow: 0 12px 26px rgba(91, 63, 217, 0.08);
         }
 
+        .clarvo-section-title {
+            background: #FFFFFF;
+            border: 1px solid #E6E4F2;
+            border-radius: 14px;
+            padding: 0.85rem 1.15rem;
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: #121127 !important;
+            margin-bottom: 0.65rem;
+            box-shadow: 0 4px 14px rgba(21, 19, 43, 0.03);
+        }
+
         .clarvo-metric-label {
             font-size: 0.76rem;
             font-weight: 600;
-            color: #64627E;
+            color: #64627E !important;
             margin-bottom: 0.3rem;
         }
 
         .clarvo-metric-val {
             font-size: 1.65rem;
             font-weight: 800;
-            color: #121127;
+            color: #121127 !important;
             line-height: 1.15;
         }
 
@@ -185,20 +292,20 @@ def inject_clarvo_light_theme() -> None:
             display: inline-block;
             font-size: 0.74rem;
             font-weight: 700;
-            color: #059669;
+            color: #059669 !important;
             background: #ECFDF5;
             padding: 2px 8px;
             border-radius: 999px;
             margin-top: 0.4rem;
         }
 
-        /* Deep Midnight Goal Widget at bottom of sidebar (matches Clarvo screenshot) */
+        /* Clarvo Bottom Goal Card */
         .clarvo-goal-card {
             background: #141229;
             border: 1px solid #262346;
             border-radius: 16px;
             padding: 14px 16px;
-            color: #FFFFFF;
+            color: #FFFFFF !important;
             margin-top: 14px;
             box-shadow: 0 10px 24px rgba(20, 18, 41, 0.16);
         }
@@ -225,15 +332,15 @@ def inject_clarvo_light_theme() -> None:
             font-size: 0.72rem;
             font-weight: 700;
         }
-        .diff-easy { background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; }
-        .diff-medium { background: #FFFBEB; color: #D97706; border: 1px solid #FDE68A; }
-        .diff-hard { background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; }
+        .diff-easy { background: #ECFDF5; color: #059669 !important; border: 1px solid #A7F3D0; }
+        .diff-medium { background: #FFFBEB; color: #D97706 !important; border: 1px solid #FDE68A; }
+        .diff-hard { background: #FEF2F2; color: #DC2626 !important; border: 1px solid #FECACA; }
 
         .clarvo-footer {
             margin-top: 2.5rem;
             padding-top: 1rem;
             border-top: 1px solid #E6E4F2;
-            color: #7A7894;
+            color: #7A7894 !important;
             font-size: 0.82rem;
             text-align: center;
         }

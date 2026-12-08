@@ -37,8 +37,8 @@ st.session_state.setdefault("quiz_nonce", None)
 st.session_state.setdefault("last_result", None)
 st.session_state.setdefault("pending_quiz_slug", None)
 st.session_state.setdefault("public_base_url", os.getenv("APP_BASE_URL", ""))
+st.session_state.setdefault("quick_search", "")
 
-# Capture permanent share link query parameter (?quiz=<slug>)
 query_slug = st.query_params.get("quiz")
 if query_slug and not st.session_state.get("active_quiz"):
     st.session_state["pending_quiz_slug"] = str(query_slug).strip()
@@ -61,7 +61,7 @@ def render_shared_quiz_gate(slug: str) -> None:
     st.markdown(
         """
         <div class="clarvo-header-banner">
-            <div class="clarvo-breadcrumb">Clarvo &rsaquo; Shared Quiz</div>
+            <div class="clarvo-breadcrumb">Clarvo &rsaquo; Campaigns &rsaquo; Shared Quiz</div>
             <div class="clarvo-tag">DIRECT QUIZ LINK</div>
             <h2 style="margin:0;color:#121127;">Direct Quiz Access</h2>
         </div>
@@ -101,7 +101,7 @@ def render_shared_quiz_gate(slug: str) -> None:
                 st.rerun()
 
 
-# ==================== AUTHENTICATION SCREEN (UNAUTHENTICATED ENTRY) ====================
+# ==================== AUTHENTICATION SCREEN ====================
 def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
     platform_name = db.get_setting("platform_name", "Clarvo Quiz")
     st.markdown(
@@ -379,6 +379,24 @@ def _render_quiz_cards(quizzes: list[dict], key_ns: str) -> None:
                 st.code(share_url, language="text")
 
 
+def _render_quick_search_bar(placeholder: str, target_section_attr: str, target_section_name: str, key_name: str) -> str:
+    col_s, col_b = st.columns([4, 1])
+    with col_s:
+        val = st.text_input(
+            "Quick Search",
+            value=st.session_state.get("quick_search", ""),
+            placeholder=placeholder,
+            label_visibility="collapsed",
+            key=key_name,
+        )
+        st.session_state["quick_search"] = val
+    with col_b:
+        if st.button("Search", key=f"{key_name}_btn", type="primary", use_container_width=True):
+            st.session_state[target_section_attr] = target_section_name
+            st.rerun()
+    return val
+
+
 # ==================== USER DASHBOARD ====================
 def render_user_dashboard() -> None:
     attempts = db.get_user_attempts(user["id"])
@@ -390,21 +408,38 @@ def render_user_dashboard() -> None:
     best_score = round(max((a["score_percentage"] for a in attempts), default=0.0), 1)
     total_points = sum(a["points_earned"] for a in attempts)
 
-    user_menu_items = [
-        ("⊞", "Overview"),
-        ("🔎", "Explore Quizzes"),
-        ("✨", "My Quizzes"),
-        ("📜", "Quiz History"),
-        ("🏆", "Leaderboard"),
-        ("🏅", "Achievements"),
-        ("👤", "My Profile"),
-        ("⚙️", "Settings"),
-        ("↪", "Logout"),
+    user_groups = [
+        (
+            "Workspace",
+            [
+                ("⊞", "Overview"),
+                ("🔎", "Explore Quizzes"),
+                ("✨", "My Quizzes"),
+                ("📜", "Quiz History"),
+            ],
+        ),
+        (
+            "Progress & Insights",
+            [
+                ("🏆", "Leaderboard"),
+                ("🏅", "Achievements"),
+                ("📊", "Reports"),
+            ],
+        ),
+        (
+            "Account",
+            [
+                ("👤", "My Profile"),
+                ("⚙️", "Settings"),
+                ("↪", "Logout"),
+            ],
+        ),
     ]
+
     with st.sidebar:
         ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · User")
-        picked = ui.render_clarvo_nav_menu(
-            user_menu_items,
+        picked = ui.render_clarvo_nav_groups(
+            user_groups,
             active_key=st.session_state["user_section"],
             key_prefix="u_nav",
         )
@@ -418,17 +453,25 @@ def render_user_dashboard() -> None:
         st.session_state["user_section"] = picked
         st.rerun()
 
+    display_name = user.get("full_name") or user["username"]
+    ui.render_dashboard_header(
+        breadcrumb=f"Clarvo &rsaquo; {picked}",
+        title=f"Welcome back, {display_name}" if picked == "Overview" else picked,
+        subtitle=f"{total_taken} quizzes completed &bull; {total_points:,} mastery points &bull; {len(badges)} badges",
+        display_name=display_name,
+        role_label="Learner",
+        avatar_url=user.get("avatar_url", ""),
+        badge_count=len(badges),
+    )
+
+    search_query = _render_quick_search_bar(
+        placeholder="Search quizzes or topics...",
+        target_section_attr="user_section",
+        target_section_name="Explore Quizzes",
+        key_name="u_top_search",
+    )
+
     if picked == "Overview":
-        st.markdown(
-            f"""
-            <div class="clarvo-header-banner">
-                <div class="clarvo-breadcrumb">Clarvo &rsaquo; Overview</div>
-                <h1 style="margin:0 0 0.25rem 0;color:#121127;">Welcome back, {user['full_name'] or user['username']}</h1>
-                <p style="margin:0;color:#64627E;">{total_taken} quizzes completed &bull; {total_points:,} mastery points earned</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
         m1, m2, m3, m4 = st.columns(4)
         with m1:
             ui.render_metric_card("Quizzes Attempted", str(total_taken), f"{len(badges)} badges")
@@ -483,10 +526,9 @@ def render_user_dashboard() -> None:
         _render_quiz_cards(public_quizzes[:4], "u_rec")
 
     elif picked == "Explore Quizzes":
-        st.header("🔎 Explore Quizzes")
         f1, f2, f3 = st.columns([2, 1, 1])
         with f1:
-            q_search = st.text_input("Search quizzes", placeholder="Title, topic, description...")
+            q_search = st.text_input("Search quizzes", value=search_query, placeholder="Title, topic, description...")
         with f2:
             q_cat = st.selectbox("Category", ["All"] + db.get_category_names())
         with f3:
@@ -495,7 +537,6 @@ def render_user_dashboard() -> None:
         _render_quiz_cards(filtered, "u_exp")
 
     elif picked == "My Quizzes":
-        st.header("✨ AI Quiz Generator & My Quizzes")
         with st.form("user_gen_quiz_form"):
             topic = st.text_input("Topic", placeholder="e.g., Data Structures, World History, SQL")
             c1, c2, c3, c4 = st.columns(4)
@@ -537,13 +578,12 @@ def render_user_dashboard() -> None:
         _render_quiz_cards(mine, "u_mine")
 
     elif picked == "Quiz History":
-        st.header("📜 My Quiz History")
         if not attempts:
             st.info("No quiz attempts recorded yet.")
         else:
             h1, h2, h3 = st.columns([2, 1, 1])
             with h1:
-                h_q = st.text_input("Search attempt by quiz title")
+                h_q = st.text_input("Search attempt by quiz title", value=search_query)
             with h2:
                 h_min = st.slider("Min Score %", 0, 100, 0)
             with h3:
@@ -575,7 +615,6 @@ def render_user_dashboard() -> None:
                         st.markdown(f"**Q{i}. {item['question']}** {mark} — Yours: `{item['selected_answer']}` | Correct: `{item['correct_answer']}`\n\n_{item.get('explanation', '')}_")
 
     elif picked == "Leaderboard":
-        st.header("🏆 Leaderboard")
         period = st.radio("Period", ["All-Time", "Monthly", "Weekly"], horizontal=True)
         lb = db.get_leaderboard(period=period)
         if lb:
@@ -587,15 +626,35 @@ def render_user_dashboard() -> None:
             st.info("No leaderboard entries for this period yet.")
 
     elif picked == "Achievements":
-        st.header("🏅 Achievements")
         if not badges:
             st.info("No badges earned yet. Complete quizzes and pass challenges to unlock badges.")
         else:
             for b in badges:
-                st.markdown(f"<div class='clarvo-card'><h4>🏅 {b['badge_title']}</h4><p>{b['badge_description']}</p><small>Awarded: {b['awarded_at'][:10]}</small></div>", unsafe_allow_html=True)
+                st.markdown(
+                    f"<div class='clarvo-card'><h4>🏅 {b['badge_title']}</h4><p>{b['badge_description']}</p><small>Awarded: {b['awarded_at'][:10]}</small></div>",
+                    unsafe_allow_html=True,
+                )
+
+    elif picked == "Reports":
+        if not attempts:
+            st.info("Complete a quiz to generate PDF performance reports.")
+        else:
+            df_u_rep = pd.DataFrame(attempts)
+            st.dataframe(
+                df_u_rep[["quiz_title", "score_percentage", "passed", "correct_answers", "total_questions", "points_earned", "completed_at"]],
+                use_container_width=True,
+            )
+            latest = attempts[0]
+            pdf_bytes = pdf_exporter.generate_attempt_report_pdf(latest, user["username"])
+            st.download_button(
+                "📥 Download Latest Attempt Report PDF",
+                data=pdf_bytes,
+                file_name=f"latest_report_{user['username']}.pdf",
+                mime="application/pdf",
+                type="primary",
+            )
 
     elif picked == "My Profile":
-        st.header("👤 My Profile")
         with st.form("user_profile_form"):
             fname = st.text_input("Full Name", value=user.get("full_name", ""))
             email = st.text_input("Email", value=user.get("email", ""))
@@ -610,10 +669,9 @@ def render_user_dashboard() -> None:
                     st.error(msg)
 
     elif picked == "Settings":
-        st.header("⚙️ Account & Workspace Info")
-        st.info("Clarvo Light theme is active across your workspace.")
+        st.info("Clarvo Light workspace is active with frosted-glass light cards and royal violet accents.")
 
-    ui.render_footer()
+    ui.render_footer(db.get_setting("platform_name", "Clarvo Quiz"))
 
 
 # ==================== ADMIN DASHBOARD ====================
@@ -627,23 +685,42 @@ def render_admin_dashboard() -> None:
     quizzes_all = db.get_quizzes(include_private=True, include_unpublished=True, public_catalog_only=False)
     attempts_all = db.get_all_attempts_admin(limit=300)
 
-    admin_menu_items = [
-        ("⊞", "Overview"),
-        ("👥", "Manage Users"),
-        ("📚", "Manage Quizzes"),
-        ("✨", "Create Quiz"),
-        ("🏷️", "Quiz Categories"),
-        ("📝", "Quiz Attempts"),
-        ("🏆", "Leaderboard Management"),
-        ("📊", "Reports & Analytics"),
-        ("⚡", "Groq AI Settings"),
-        ("⚙️", "General Settings"),
-        ("↪", "Logout"),
+    admin_groups = [
+        (
+            "Analytics & People",
+            [
+                ("⊞", "Overview"),
+                ("📡", "Live Analytics"),
+                ("👥", "Audience"),
+                ("🛡️", "Manage Users"),
+            ],
+        ),
+        (
+            "Quizzes & Growth",
+            [
+                ("📚", "Quiz Library"),
+                ("✨", "Create Quiz"),
+                ("🏷️", "Quiz Categories"),
+                ("📣", "Campaigns"),
+                ("👑", "User Plans"),
+            ],
+        ),
+        (
+            "System & AI",
+            [
+                ("📊", "Reports"),
+                ("📝", "Quiz Attempts"),
+                ("⚡", "Groq AI Settings"),
+                ("⚙️", "Platform Settings"),
+                ("↪", "Logout"),
+            ],
+        ),
     ]
+
     with st.sidebar:
         ui.render_clarvo_sidebar_header("Clarvo", f"@{user['username']} · Admin")
-        picked = ui.render_clarvo_nav_menu(
-            admin_menu_items,
+        picked = ui.render_clarvo_nav_groups(
+            admin_groups,
             active_key=st.session_state["admin_section"],
             key_prefix="a_nav",
         )
@@ -657,24 +734,32 @@ def render_admin_dashboard() -> None:
         st.session_state["admin_section"] = picked
         st.rerun()
 
+    display_name = user.get("full_name") or user["username"]
+    ui.render_dashboard_header(
+        breadcrumb=f"Clarvo &rsaquo; {picked}",
+        title=f"Good afternoon, {display_name}" if picked == "Overview" else picked,
+        subtitle=f"{stats['total_users']} users &bull; {stats['total_quizzes']} quizzes &bull; {stats['total_attempts']} attempts recorded",
+        display_name=display_name,
+        role_label="Administrator",
+        avatar_url=user.get("avatar_url", ""),
+        badge_count=len(attempts_all),
+    )
+
+    search_query = _render_quick_search_bar(
+        placeholder="Search quizzes, users, or attempts...",
+        target_section_attr="admin_section",
+        target_section_name="Quiz Library",
+        key_name="a_top_search",
+    )
+
     if picked == "Overview":
-        st.markdown(
-            f"""
-            <div class="clarvo-header-banner">
-                <div class="clarvo-breadcrumb">Clarvo &rsaquo; Overview</div>
-                <h1 style="margin:0 0 0.25rem 0;color:#121127;">Good afternoon, {user['full_name'] or user['username']}</h1>
-                <p style="margin:0;color:#64627E;">{stats['total_users']} users &bull; {stats['total_quizzes']} quizzes &bull; {stats['total_attempts']} attempts recorded</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
         c1, c2, c3, c4, c5 = st.columns(5)
         with c1:
             ui.render_metric_card("Total Users", str(stats["total_users"]), f"{stats['active_users']} active")
         with c2:
             ui.render_metric_card("Active Users", str(stats["active_users"]), "Live accounts")
         with c3:
-            ui.render_metric_card("Total Quizzes", str(stats["total_quizzes"]), "Published catalog")
+            ui.render_metric_card("Total Quizzes", str(stats["total_quizzes"]), "Catalog items")
         with c4:
             ui.render_metric_card("Total Attempts", str(stats["total_attempts"]), "All-time runs")
         with c5:
@@ -698,23 +783,56 @@ def render_admin_dashboard() -> None:
                 else:
                     st.info("No quiz attempts yet.")
 
-        r1, r2 = st.columns(2)
+        r1, r2, r3 = st.columns(3)
         with r1:
             with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>🆕 Recently Registered Users</div>", unsafe_allow_html=True)
-                for u in users_all[:6]:
-                    st.markdown(f"- **{u['username']}** (`{u['email']}`) — Role: `{u['role']}`")
+                st.markdown("<div class='clarvo-section-title'>🆕 Latest Registered Users</div>", unsafe_allow_html=True)
+                for u in users_all[:5]:
+                    st.markdown(f"- **{u['username']}** (`{u['email']}`) — `{u['role']}`")
 
         with r2:
             with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>🕒 Recent Quiz Activity</div>", unsafe_allow_html=True)
-                for att in attempts_all[:6]:
+                st.markdown("<div class='clarvo-section-title'>🕒 Recently Completed Quizzes</div>", unsafe_allow_html=True)
+                for att in attempts_all[:5]:
                     st.markdown(f"- **{att['username']}** scored `{att['score_percentage']:.1f}%` on **{att['quiz_title']}**")
 
-    elif picked == "Manage Users":
-        st.header("👥 Manage Users")
+        with r3:
+            with st.container(border=True):
+                st.markdown("<div class='clarvo-section-title'>📚 Recently Created Quizzes</div>", unsafe_allow_html=True)
+                for qz in quizzes_all[:5]:
+                    st.markdown(f"- **{qz['title']}** ({qz['category']} • {qz['difficulty']})")
+
+    elif picked == "Live Analytics":
+        if attempts_all:
+            df_live = pd.DataFrame(attempts_all)
+            df_live["Date"] = df_live["completed_at"].str[:10]
+            l1, l2 = st.columns(2)
+            with l1:
+                with st.container(border=True):
+                    st.markdown("<div class='clarvo-section-title'>⚡ Daily Quiz Participation</div>", unsafe_allow_html=True)
+                    st.bar_chart(df_live.groupby("Date")["id"].count(), height=220, color="#5B3FD9")
+            with l2:
+                with st.container(border=True):
+                    st.markdown("<div class='clarvo-section-title'>🎯 Pass Rate by Quiz</div>", unsafe_allow_html=True)
+                    st.bar_chart(df_live.groupby("quiz_title")["passed"].mean() * 100, height=220, color="#5B3FD9")
+
+            with st.container(border=True):
+                st.markdown("<div class='clarvo-section-title'>📋 Recent Attempt Stream</div>", unsafe_allow_html=True)
+                st.dataframe(
+                    df_live[["id", "username", "quiz_title", "score_percentage", "passed", "points_earned", "completed_at"]].head(25),
+                    use_container_width=True,
+                )
+        else:
+            st.info("No live attempt activity recorded yet.")
+
+    elif picked in ("Audience", "Manage Users"):
+        q_aud = st.text_input("Filter users by username, email, or name", value=search_query)
+        filtered_users = [
+            u for u in users_all
+            if q_aud.strip().lower() in f"{u['username']} {u['email']} {u.get('full_name', '')}".lower()
+        ] or users_all
         st.dataframe(
-            pd.DataFrame(users_all)[["id", "username", "email", "full_name", "role", "is_active", "quizzes_completed", "total_points"]],
+            pd.DataFrame(filtered_users)[["id", "username", "email", "full_name", "role", "is_active", "quizzes_completed", "total_points"]],
             use_container_width=True,
         )
         u_map = {f"{u['id']} — {u['username']} ({u['role']})": u for u in users_all}
@@ -740,13 +858,18 @@ def render_admin_dashboard() -> None:
                         st.warning("User deleted.")
                         st.rerun()
 
-    elif picked == "Manage Quizzes":
-        st.header("📚 Manage Quizzes & Share Links")
+    elif picked == "Quiz Library":
         if not quizzes_all:
             st.info("No quizzes exist yet.")
             return
 
-        q_map = {f"{q['id']} — {q['title']} [{q['visibility']} | {'Published' if q['is_published'] else 'Draft'}]": q for q in quizzes_all}
+        lib_filter = st.text_input("Filter library by title or category", value=search_query)
+        matching_quizzes = [
+            q for q in quizzes_all
+            if lib_filter.strip().lower() in f"{q['title']} {q['category']} {q['difficulty']}".lower()
+        ] or quizzes_all
+
+        q_map = {f"{q['id']} — {q['title']} [{q['visibility']} | {'Published' if q['is_published'] else 'Draft'}]": q for q in matching_quizzes}
         sel_q = st.selectbox("Select Quiz to Edit", list(q_map.keys()))
         full_q = db.get_quiz_with_questions_by_id(q_map[sel_q]["id"])
         if not full_q:
@@ -817,7 +940,6 @@ def render_admin_dashboard() -> None:
                     st.rerun()
 
     elif picked == "Create Quiz":
-        st.header("✨ Create Quiz with Groq AI")
         with st.form("admin_create_ai_quiz"):
             topic = st.text_input("Quiz Topic", placeholder="e.g., Cloud Architecture, Operating Systems, Biology")
             desc = st.text_input("Description (optional)", placeholder="Short quiz overview")
@@ -862,7 +984,6 @@ def render_admin_dashboard() -> None:
                             st.error(str(exc))
 
     elif picked == "Quiz Categories":
-        st.header("🏷️ Quiz Categories")
         cats_det = db.get_categories_detailed()
         if cats_det:
             st.dataframe(pd.DataFrame(cats_det)[["id", "name", "description", "quiz_count"]], use_container_width=True)
@@ -877,8 +998,26 @@ def render_admin_dashboard() -> None:
                 else:
                     st.error(msg)
 
+    elif picked == "Campaigns":
+        st.markdown("Shareable quiz links remain active across edits. Copy any quiz URL below to invite learners.")
+        for qz in quizzes_all:
+            link = ui.build_share_url(qz["share_slug"])
+            with st.container(border=True):
+                st.markdown(f"**{qz['title']}** &bull; `{qz['visibility']}` &bull; {'Published' if qz['is_published'] else 'Draft'}")
+                st.code(link, language="text")
+
+    elif picked == "User Plans":
+        p1, p2 = st.columns(2)
+        with p1:
+            ui.render_metric_card("Standard Learner Plan", "Active", "Quizzes, history & leaderboard")
+        with p2:
+            ui.render_metric_card("Administrator Plan", "Full Access", "Groq AI, campaigns & user controls")
+        st.dataframe(
+            pd.DataFrame(users_all)[["id", "username", "role", "is_active", "quizzes_completed", "total_points"]],
+            use_container_width=True,
+        )
+
     elif picked == "Quiz Attempts":
-        st.header("📝 All Quiz Attempts & User Results")
         if attempts_all:
             st.dataframe(
                 pd.DataFrame(attempts_all)[
@@ -889,19 +1028,7 @@ def render_admin_dashboard() -> None:
         else:
             st.info("No attempts recorded yet.")
 
-    elif picked == "Leaderboard Management":
-        st.header("🏆 Leaderboard Management")
-        period = st.radio("View Period", ["All-Time", "Monthly", "Weekly"], horizontal=True)
-        lb = db.get_leaderboard(period=period)
-        if lb:
-            st.dataframe(pd.DataFrame(lb), use_container_width=True)
-        if st.button("🔄 Reset Leaderboard Scores"):
-            db.reset_leaderboard_scores()
-            st.warning("Leaderboard scores reset.")
-            st.rerun()
-
-    elif picked == "Reports & Analytics":
-        st.header("📈 Reports & Analytics")
+    elif picked == "Reports":
         if attempts_all:
             df_r = pd.DataFrame(attempts_all)
             st.metric("Pass Rate (%)", f"{df_r['passed'].mean() * 100:.1f}%")
@@ -911,12 +1038,12 @@ def render_admin_dashboard() -> None:
                 data=df_r.drop(columns=["answers_snapshot_json"]).to_csv(index=False),
                 file_name="quiz_attempts_report.csv",
                 mime="text/csv",
+                type="primary",
             )
         else:
             st.info("No attempt data available for reporting.")
 
     elif picked == "Groq AI Settings":
-        st.header("⚡ Groq AI Settings")
         cfg = db.get_groq_settings()
         st.info(f"Stored Key Status: `{quiz_engine.mask_api_key(cfg.get('api_key', ''))}` (Never exposed to regular users)")
 
@@ -952,8 +1079,7 @@ def render_admin_dashboard() -> None:
                 else:
                     st.error(msg)
 
-    elif picked == "General Settings":
-        st.header("⚙️ General Platform Settings")
+    elif picked == "Platform Settings":
         with st.form("gen_settings_form"):
             pname = st.text_input("Platform Name", value=db.get_setting("platform_name", "Clarvo Quiz"))
             base_url = st.text_input("Public Base URL (optional, e.g. https://yourapp.streamlit.app)", value=st.session_state.get("public_base_url", ""))

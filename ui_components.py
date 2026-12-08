@@ -6,45 +6,58 @@ def inject_clarvo_light_theme() -> None:
     st.markdown(
         """
         <style>
-        /* Force Light Color Scheme across browser & Streamlit widgets */
-        :root, .stApp {
+        /* Force Light Color Scheme across entire app */
+        html, body, :root, .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stMain"],
+        [data-testid="stHeader"],
+        [data-testid="stToolbar"],
+        [data-testid="stDecoration"],
+        [data-testid="stStatusWidget"] {
             color-scheme: light !important;
             background-color: #F4F3FA !important;
             color: #121127 !important;
             font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
 
-        [data-testid="stAppViewContainer"],
         [data-testid="stHeader"] {
-            background-color: #F4F3FA !important;
-            color: #121127 !important;
+            background-color: rgba(244, 243, 250, 0.92) !important;
         }
 
-        [data-testid="stSidebar"] {
+        /* Sidebar Light Surface */
+        [data-testid="stSidebar"],
+        [data-testid="stSidebar"] > div,
+        [data-testid="stSidebarContent"] {
             background-color: #FFFFFF !important;
+            color: #121127 !important;
             border-right: 1px solid #E6E4F2 !important;
         }
 
         [data-testid="stSidebar"] .block-container {
-            padding-top: 1.25rem;
-            padding-bottom: 1.25rem;
+            padding-top: 1.2rem;
+            padding-bottom: 1.2rem;
         }
 
-        /* Headings, Paragraphs, Labels & Metrics */
-        h1, h2, h3, h4, h5, h6, p, span, li,
+        /* All Headings, Labels, Metrics & Text */
+        h1, h2, h3, h4, h5, h6, p, span, li, label, div,
+        [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMarkdownContainer"] li,
         [data-testid="stWidgetLabel"] label,
         [data-testid="stWidgetLabel"] p,
         [data-testid="stMetricLabel"] p,
-        [data-testid="stMetricValue"] div {
+        [data-testid="stMetricValue"] div,
+        [data-testid="stCheckbox"] label,
+        [data-testid="stCheckbox"] span {
             color: #121127 !important;
         }
 
+        [data-testid="stCaptionContainer"],
         [data-testid="stCaptionContainer"] p {
             color: #64627E !important;
         }
 
-        /* Inline code pills (emails, roles, scores) */
-        code {
+        /* Inline code pills */
+        code, pre code {
             background-color: #EFECFB !important;
             color: #4C32C2 !important;
             border: 1px solid #DDD6FE !important;
@@ -53,15 +66,18 @@ def inject_clarvo_light_theme() -> None:
             font-weight: 600 !important;
         }
 
-        /* Forms, Expanders & Tabs */
+        /* Forms, Expanders & Bordered Containers */
         [data-testid="stForm"],
-        [data-testid="stExpander"] {
+        [data-testid="stExpander"],
+        [data-testid="stExpander"] > div,
+        [data-testid="stVerticalBlockBorderWrapper"] {
             background-color: #FFFFFF !important;
-            border: 1px solid #E6E4F2 !important;
+            color: #121127 !important;
+            border-color: #E6E4F2 !important;
             border-radius: 16px !important;
-            box-shadow: 0 6px 20px rgba(21, 19, 43, 0.04) !important;
         }
 
+        /* Tabs */
         .stTabs [data-baseweb="tab-list"] {
             background-color: #FFFFFF !important;
             border: 1px solid #E6E4F2 !important;
@@ -71,6 +87,7 @@ def inject_clarvo_light_theme() -> None:
         }
 
         .stTabs [data-baseweb="tab"] {
+            background-color: transparent !important;
             color: #64627E !important;
             border-radius: 9px !important;
             font-weight: 600 !important;
@@ -81,17 +98,22 @@ def inject_clarvo_light_theme() -> None:
             color: #5B3FD9 !important;
         }
 
-        /* Text, Number, Textarea & Select Inputs */
+        /* Text Inputs, TextAreas, Number Inputs & Select Boxes */
         [data-testid="stTextInput"] input,
         [data-testid="stTextArea"] textarea,
         [data-testid="stNumberInput"] input,
+        [data-testid="stTextInput"] > div > div,
+        [data-testid="stNumberInput"] > div > div,
         [data-baseweb="input"],
+        [data-baseweb="input"] > div,
         [data-baseweb="base-input"],
-        [data-baseweb="select"] > div {
+        [data-baseweb="textarea"],
+        [data-baseweb="select"] > div,
+        [data-baseweb="select"] span {
             background-color: #FFFFFF !important;
             color: #121127 !important;
+            -webkit-text-fill-color: #121127 !important;
             border-color: #DCD8F0 !important;
-            border-radius: 10px !important;
         }
 
         [data-testid="stNumberInput"] button {
@@ -100,15 +122,32 @@ def inject_clarvo_light_theme() -> None:
             border-color: #DCD8F0 !important;
         }
 
+        /* Charts & Dataframes Light Background */
+        [data-testid="stVegaLiteChart"],
+        [data-testid="stVegaLiteChart"] > div,
+        [data-testid="stVegaLiteChart"] canvas,
+        [data-testid="stDataFrame"],
+        [data-testid="stDataFrame"] > div {
+            background-color: #FFFFFF !important;
+            color: #121127 !important;
+        }
+
         /* Alerts (Warning, Info, Success, Error) */
-        [data-testid="stAlert"] {
+        [data-testid="stAlert"],
+        [data-testid="stAlert"] > div {
             background-color: #FFFFFF !important;
             border: 1px solid #E6E4F2 !important;
             border-radius: 12px !important;
             color: #121127 !important;
         }
 
-        /* Clarvo Brand & Sidebar */
+        [data-testid="stAlert"] p,
+        [data-testid="stAlert"] span,
+        [data-testid="stAlert"] a {
+            color: #121127 !important;
+        }
+
+        /* Clarvo Brand Header */
         .clarvo-brand-card {
             display: flex;
             align-items: center;
@@ -127,6 +166,7 @@ def inject_clarvo_light_theme() -> None:
             align-items: center;
             justify-content: center;
             color: #FFFFFF !important;
+            -webkit-text-fill-color: #FFFFFF !important;
             font-weight: 800;
             font-size: 16px;
             box-shadow: 0 6px 14px rgba(91, 63, 217, 0.25);
@@ -163,7 +203,7 @@ def inject_clarvo_light_theme() -> None:
             width: 100%;
             text-align: left !important;
             justify-content: flex-start !important;
-            background-color: transparent !important;
+            background-color: #FFFFFF !important;
             color: #373552 !important;
             border: 1px solid transparent !important;
             border-radius: 12px !important;
@@ -173,6 +213,12 @@ def inject_clarvo_light_theme() -> None:
             transition: all 0.14s ease !important;
             margin-bottom: 2px !important;
             box-shadow: none !important;
+        }
+
+        [data-testid="stSidebar"] div[data-testid="stButton"] > button p,
+        [data-testid="stSidebar"] div[data-testid="stButton"] > button span {
+            color: #373552 !important;
+            -webkit-text-fill-color: #373552 !important;
         }
 
         [data-testid="stSidebar"] div[data-testid="stButton"] > button:hover {
@@ -191,9 +237,10 @@ def inject_clarvo_light_theme() -> None:
         [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] p,
         [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] span {
             color: #FFFFFF !important;
+            -webkit-text-fill-color: #FFFFFF !important;
         }
 
-        /* Primary Buttons across App */
+        /* Primary & Secondary Buttons across App */
         .stButton > button[kind="primary"],
         .stFormSubmitButton > button[kind="primary"],
         .stDownloadButton > button[kind="primary"] {
@@ -206,18 +253,33 @@ def inject_clarvo_light_theme() -> None:
         }
 
         .stButton > button[kind="primary"] p,
+        .stButton > button[kind="primary"] span,
         .stFormSubmitButton > button[kind="primary"] p,
-        .stDownloadButton > button[kind="primary"] p {
+        .stFormSubmitButton > button[kind="primary"] span,
+        .stDownloadButton > button[kind="primary"] p,
+        .stDownloadButton > button[kind="primary"] span {
             color: #FFFFFF !important;
+            -webkit-text-fill-color: #FFFFFF !important;
         }
 
         .stButton > button[kind="secondary"],
+        .stFormSubmitButton > button[kind="secondary"],
         .stDownloadButton > button[kind="secondary"] {
             background: #FFFFFF !important;
             color: #121127 !important;
             border: 1px solid #DCD8F0 !important;
             border-radius: 11px !important;
             font-weight: 600 !important;
+        }
+
+        .stButton > button[kind="secondary"] p,
+        .stButton > button[kind="secondary"] span,
+        .stFormSubmitButton > button[kind="secondary"] p,
+        .stFormSubmitButton > button[kind="secondary"] span,
+        .stDownloadButton > button[kind="secondary"] p,
+        .stDownloadButton > button[kind="secondary"] span {
+            color: #121127 !important;
+            -webkit-text-fill-color: #121127 !important;
         }
 
         .clarvo-header-banner {
@@ -243,6 +305,7 @@ def inject_clarvo_light_theme() -> None:
             font-weight: 700;
             background: #EFECFB;
             color: #5B3FD9 !important;
+            -webkit-text-fill-color: #5B3FD9 !important;
             margin-bottom: 0.45rem;
         }
 
@@ -263,21 +326,20 @@ def inject_clarvo_light_theme() -> None:
         }
 
         .clarvo-section-title {
-            background: #FFFFFF;
-            border: 1px solid #E6E4F2;
-            border-radius: 14px;
-            padding: 0.85rem 1.15rem;
             font-size: 1.02rem;
             font-weight: 700;
             color: #121127 !important;
-            margin-bottom: 0.65rem;
-            box-shadow: 0 4px 14px rgba(21, 19, 43, 0.03);
+            -webkit-text-fill-color: #121127 !important;
+            padding-bottom: 0.55rem;
+            margin-bottom: 0.7rem;
+            border-bottom: 1px solid #ECEAF6;
         }
 
         .clarvo-metric-label {
             font-size: 0.76rem;
             font-weight: 600;
             color: #64627E !important;
+            -webkit-text-fill-color: #64627E !important;
             margin-bottom: 0.3rem;
         }
 
@@ -285,6 +347,7 @@ def inject_clarvo_light_theme() -> None:
             font-size: 1.65rem;
             font-weight: 800;
             color: #121127 !important;
+            -webkit-text-fill-color: #121127 !important;
             line-height: 1.15;
         }
 
@@ -293,6 +356,7 @@ def inject_clarvo_light_theme() -> None:
             font-size: 0.74rem;
             font-weight: 700;
             color: #059669 !important;
+            -webkit-text-fill-color: #059669 !important;
             background: #ECFDF5;
             padding: 2px 8px;
             border-radius: 999px;
@@ -332,9 +396,9 @@ def inject_clarvo_light_theme() -> None:
             font-size: 0.72rem;
             font-weight: 700;
         }
-        .diff-easy { background: #ECFDF5; color: #059669 !important; border: 1px solid #A7F3D0; }
-        .diff-medium { background: #FFFBEB; color: #D97706 !important; border: 1px solid #FDE68A; }
-        .diff-hard { background: #FEF2F2; color: #DC2626 !important; border: 1px solid #FECACA; }
+        .diff-easy { background: #ECFDF5; color: #059669 !important; -webkit-text-fill-color: #059669 !important; border: 1px solid #A7F3D0; }
+        .diff-medium { background: #FFFBEB; color: #D97706 !important; -webkit-text-fill-color: #D97706 !important; border: 1px solid #FDE68A; }
+        .diff-hard { background: #FEF2F2; color: #DC2626 !important; -webkit-text-fill-color: #DC2626 !important; border: 1px solid #FECACA; }
 
         .clarvo-footer {
             margin-top: 2.5rem;
@@ -356,13 +420,13 @@ def render_clarvo_sidebar_header(brand_name: str = "Clarvo", subtitle: str = "Qu
         <div class="clarvo-brand-card">
             <div class="clarvo-brand-icon">◎</div>
             <div>
-                <div style="font-weight:800;font-size:1.08rem;line-height:1.15;color:#121127;">{brand_name}</div>
-                <div style="font-size:0.72rem;color:#7A7894;">AI Quiz Workspace</div>
+                <div style="font-weight:800;font-size:1.08rem;line-height:1.15;color:#121127;-webkit-text-fill-color:#121127;">{brand_name}</div>
+                <div style="font-size:0.72rem;color:#7A7894;-webkit-text-fill-color:#7A7894;">AI Quiz Workspace</div>
             </div>
         </div>
         <div class="clarvo-status-row">
             <span class="clarvo-dot-green"></span>
-            <span>{subtitle}</span>
+            <span style="color:#64627E;-webkit-text-fill-color:#64627E;">{subtitle}</span>
         </div>
         <div class="clarvo-nav-heading">Navigation</div>
         """,
@@ -395,10 +459,10 @@ def render_clarvo_goal_card(
     st.markdown(
         f"""
         <div class="clarvo-goal-card">
-            <div style="font-size:0.78rem;color:#A5A3BD;font-weight:600;">◎ {label}</div>
+            <div style="font-size:0.78rem;color:#A5A3BD !important;-webkit-text-fill-color:#A5A3BD !important;font-weight:600;">◎ {label}</div>
             <div style="margin-top:6px;">
-                <span style="font-size:1.45rem;font-weight:800;color:#FFFFFF;">{current_val:,}</span>
-                <span style="font-size:0.8rem;color:#A5A3BD;"> / {safe_target:,} {unit}</span>
+                <span style="font-size:1.45rem;font-weight:800;color:#FFFFFF !important;-webkit-text-fill-color:#FFFFFF !important;">{current_val:,}</span>
+                <span style="font-size:0.8rem;color:#A5A3BD !important;-webkit-text-fill-color:#A5A3BD !important;"> / {safe_target:,} {unit}</span>
             </div>
             <div class="clarvo-goal-track">
                 <div class="clarvo-goal-fill" style="width:{pct}%;"></div>

@@ -1,546 +1,408 @@
-import textwrap
 from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
 
+def _compact_html(html_str: str) -> str:
+    return "\n".join(line.strip() for line in html_str.splitlines() if line.strip())
+
+
 def inject_clarvo_light_theme() -> None:
-    css = textwrap.dedent(
-        """
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-        <style>
-        html, body, :root, .stApp,
-        [data-testid="stAppViewContainer"],
-        [data-testid="stMain"],
-        [data-testid="stHeader"],
-        [data-testid="stDecoration"] {
-            color-scheme: light !important;
-            background-color: #F4F3FA !important;
-            color: #121127 !important;
-            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-
-        [data-testid="stHeader"] {
-            background-color: rgba(244, 243, 250, 0.88) !important;
-            backdrop-filter: blur(10px);
-            z-index: 999 !important;
-        }
-
-        [data-testid="stSidebarCollapsedControl"],
-        [data-testid="stExpandSidebarButton"],
-        [data-testid="stSidebarCollapseButton"],
-        [data-testid="collapsedControl"] {
-            display: flex !important;
-            visibility: visible !important;
-            opacity: 1 !important;
-            pointer-events: auto !important;
-            z-index: 1000 !important;
-        }
-
-        [data-testid="stSidebarCollapsedControl"] button,
-        [data-testid="stExpandSidebarButton"] button,
-        [data-testid="stSidebarCollapseButton"] button,
-        [data-testid="collapsedControl"] button,
-        button[kind="headerNoPadding"] {
-            display: inline-flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            visibility: visible !important;
-            opacity: 1 !important;
-            background-color: #F0EFF8 !important;
-            color: #121127 !important;
-            border: 1px solid #E2DFF2 !important;
-            border-radius: 10px !important;
-            min-width: 34px !important;
-            min-height: 34px !important;
-            transition: all 0.15s ease !important;
-        }
-
-        [data-testid="stSidebarCollapsedControl"] button:hover,
-        [data-testid="stExpandSidebarButton"] button:hover,
-        [data-testid="stSidebarCollapseButton"] button:hover,
-        [data-testid="collapsedControl"] button:hover,
-        button[kind="headerNoPadding"]:hover {
-            background-color: #E6E3F6 !important;
-            border-color: #C7C1F2 !important;
-        }
-
-        [data-testid="stSidebarCollapsedControl"] svg,
-        [data-testid="stExpandSidebarButton"] svg,
-        [data-testid="stSidebarCollapseButton"] svg,
-        [data-testid="collapsedControl"] svg,
-        button[kind="headerNoPadding"] svg {
-            fill: #121127 !important;
-            color: #121127 !important;
-        }
-
-        [data-testid="stSidebar"],
-        [data-testid="stSidebar"] > div,
-        [data-testid="stSidebarContent"] {
-            background-color: #F8F7FC !important;
-            color: #121127 !important;
-            border-right: 1px solid #E6E4F2 !important;
-        }
-
-        [data-testid="stSidebar"] .block-container {
-            padding-top: 1.15rem;
-            padding-bottom: 1.15rem;
-            padding-left: 0.9rem;
-            padding-right: 0.9rem;
-        }
-
-        [data-testid="stToolbarActions"],
-        [data-testid="stHeaderActionElements"],
-        [data-testid="stDeployButton"],
-        [data-testid="stAppDeployButton"],
-        [data-testid="stMainMenu"],
-        [data-testid="stStatusWidget"],
-        [data-testid="manage-app-button"],
-        .stDeployButton,
-        div[class*="viewerBadge"],
-        div[class*="manageApp"] {
-            display: none !important;
-            visibility: hidden !important;
-            opacity: 0 !important;
-            pointer-events: none !important;
-        }
-
-        h1, h2, h3, h4, h5, h6, p, span, li, label, div,
-        [data-testid="stMarkdownContainer"] p,
-        [data-testid="stMarkdownContainer"] li,
-        [data-testid="stWidgetLabel"] label,
-        [data-testid="stWidgetLabel"] p,
-        [data-testid="stMetricLabel"] p,
-        [data-testid="stMetricValue"] div,
-        [data-testid="stCheckbox"] label,
-        [data-testid="stCheckbox"] span,
-        [data-testid="stRadio"] label,
-        [data-testid="stRadio"] span {
-            color: #121127 !important;
-        }
-
-        [data-testid="stCaptionContainer"],
-        [data-testid="stCaptionContainer"] p {
-            color: #64627E !important;
-        }
-
-        code, pre code {
-            background-color: #EFECFB !important;
-            color: #4C32C2 !important;
-            border: 1px solid #DDD6FE !important;
-            border-radius: 6px !important;
-            padding: 2px 6px !important;
-            font-weight: 600 !important;
-        }
-
-        [data-testid="stForm"],
-        [data-testid="stExpander"],
-        [data-testid="stExpander"] > div,
-        [data-testid="stVerticalBlockBorderWrapper"] {
-            background-color: #FFFFFF !important;
-            color: #121127 !important;
-            border-color: #E6E4F2 !important;
-            border-radius: 16px !important;
-            box-shadow: 0 6px 20px rgba(18, 17, 39, 0.04) !important;
-        }
-
-        .stTabs [data-baseweb="tab-list"] {
-            background-color: #FFFFFF !important;
-            border: 1px solid #E6E4F2 !important;
-            border-radius: 12px !important;
-            padding: 4px !important;
-            gap: 4px !important;
-        }
-
-        .stTabs [data-baseweb="tab"] {
-            background-color: transparent !important;
-            color: #64627E !important;
-            border-radius: 9px !important;
-            font-weight: 600 !important;
-        }
-
-        .stTabs [aria-selected="true"] {
-            background-color: #EFECFB !important;
-            color: #5B3FD9 !important;
-        }
-
-        [data-testid="stTextInput"] input,
-        [data-testid="stTextArea"] textarea,
-        [data-testid="stNumberInput"] input,
-        [data-testid="stTextInput"] > div > div,
-        [data-testid="stNumberInput"] > div > div,
-        [data-baseweb="input"],
-        [data-baseweb="input"] > div,
-        [data-baseweb="base-input"],
-        [data-baseweb="textarea"],
-        [data-baseweb="select"] > div,
-        [data-baseweb="select"] span {
-            background-color: #FFFFFF !important;
-            color: #121127 !important;
-            -webkit-text-fill-color: #121127 !important;
-            border-color: #DCD8F0 !important;
-        }
-
-        [data-testid="stNumberInput"] button {
-            background-color: #F4F3FA !important;
-            color: #121127 !important;
-            border-color: #DCD8F0 !important;
-        }
-
-        [data-testid="stVegaLiteChart"],
-        [data-testid="stVegaLiteChart"] > div,
-        [data-testid="stVegaLiteChart"] canvas,
-        [data-testid="stDataFrame"],
-        [data-testid="stDataFrame"] > div {
-            background-color: #FFFFFF !important;
-            color: #121127 !important;
-        }
-
-        [data-testid="stAlert"],
-        [data-testid="stAlert"] > div {
-            background-color: #FFFFFF !important;
-            border: 1px solid #E6E4F2 !important;
-            border-radius: 12px !important;
-            color: #121127 !important;
-        }
-
-        [data-testid="stAlert"] p,
-        [data-testid="stAlert"] span,
-        [data-testid="stAlert"] a {
-            color: #121127 !important;
-        }
-
-        .clarvo-brand-row {
-            display: flex;
-            align-items: center;
-            gap: 11px;
-            padding: 2px 4px 6px 4px;
-        }
-
-        .clarvo-brand-badge {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            background: #5445D6;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #FFFFFF !important;
-            -webkit-text-fill-color: #FFFFFF !important;
-            font-weight: 800;
-            font-size: 16px;
-            box-shadow: 0 6px 14px rgba(84, 69, 214, 0.25);
-        }
-
-        .clarvo-brand-title {
-            font-weight: 800;
-            font-size: 1.18rem;
-            line-height: 1.15;
-            color: #121127 !important;
-            -webkit-text-fill-color: #121127 !important;
-        }
-
-        .clarvo-sub-status {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            font-size: 0.78rem;
-            color: #6E6C88 !important;
-            -webkit-text-fill-color: #6E6C88 !important;
-            padding: 0 6px 12px 6px;
-            margin-bottom: 4px;
-        }
-
-        .clarvo-live-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: #10B981;
-            display: inline-block;
-            flex-shrink: 0;
-        }
-
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button,
-        [data-testid="stSidebar"] button {
-            width: 100% !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: flex-start !important;
-            text-align: left !important;
-            background-color: transparent !important;
-            color: #2B2942 !important;
-            border: 1px solid transparent !important;
-            border-radius: 14px !important;
-            padding: 0.58rem 0.9rem !important;
-            font-weight: 600 !important;
-            font-size: 0.9rem !important;
-            transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease !important;
-            margin-bottom: 2px !important;
-            box-shadow: none !important;
-        }
-
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button > div,
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button p,
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button span {
-            width: 100% !important;
-            text-align: left !important;
-            justify-content: flex-start !important;
-            color: #2B2942 !important;
-            -webkit-text-fill-color: #2B2942 !important;
-        }
-
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button:hover {
-            background-color: #ECEAF7 !important;
-            color: #121127 !important;
-            transform: translateX(2px);
-        }
-
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] {
-            background: #5445D6 !important;
-            color: #FFFFFF !important;
-            border: 1px solid #5445D6 !important;
-            border-radius: 16px !important;
-            box-shadow: 0 8px 18px rgba(84, 69, 214, 0.25) !important;
-        }
-
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] > div,
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] p,
-        [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] span {
-            color: #FFFFFF !important;
-            -webkit-text-fill-color: #FFFFFF !important;
-            font-weight: 700 !important;
-        }
-
-        .clarvo-sub-spacer {
-            padding-left: 14px;
-            border-left: 2px solid #E4E1F4;
-            margin-left: 12px;
-            margin-top: 2px;
-            margin-bottom: 6px;
-        }
-
-        .clarvo-pill-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 24px;
-            height: 24px;
-            padding: 0 8px;
-            border-radius: 8px;
-            background: #ECEAF7;
-            color: #2B2942 !important;
-            -webkit-text-fill-color: #2B2942 !important;
-            font-size: 0.76rem;
-            font-weight: 700;
-            margin-top: 7px;
-        }
-
-        .clarvo-ring-dot {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            border: 3px solid #10B981;
-            margin-top: 12px;
-        }
-
-        .stButton > button[kind="primary"],
-        .stFormSubmitButton > button[kind="primary"],
-        .stDownloadButton > button[kind="primary"] {
-            background: #5B3FD9 !important;
-            color: #FFFFFF !important;
-            border: 1px solid #5B3FD9 !important;
-            border-radius: 11px !important;
-            font-weight: 600 !important;
-            box-shadow: 0 6px 16px rgba(91, 63, 217, 0.22) !important;
-        }
-
-        .stButton > button[kind="primary"] p,
-        .stButton > button[kind="primary"] span,
-        .stFormSubmitButton > button[kind="primary"] p,
-        .stFormSubmitButton > button[kind="primary"] span,
-        .stDownloadButton > button[kind="primary"] p,
-        .stDownloadButton > button[kind="primary"] span {
-            color: #FFFFFF !important;
-            -webkit-text-fill-color: #FFFFFF !important;
-        }
-
-        .stButton > button[kind="secondary"],
-        .stFormSubmitButton > button[kind="secondary"],
-        .stDownloadButton > button[kind="secondary"] {
-            background: #FFFFFF !important;
-            color: #121127 !important;
-            border: 1px solid #DCD8F0 !important;
-            border-radius: 11px !important;
-            font-weight: 600 !important;
-        }
-
-        .stButton > button[kind="secondary"] p,
-        .stButton > button[kind="secondary"] span,
-        .stFormSubmitButton > button[kind="secondary"] p,
-        .stFormSubmitButton > button[kind="secondary"] span,
-        .stDownloadButton > button[kind="secondary"] p,
-        .stDownloadButton > button[kind="secondary"] span {
-            color: #121127 !important;
-            -webkit-text-fill-color: #121127 !important;
-        }
-
-        .clarvo-goal-card {
-            background: #141229;
-            border: 1px solid #262346;
-            border-radius: 18px;
-            padding: 16px 18px;
-            color: #FFFFFF !important;
-            margin-top: 16px;
-            box-shadow: 0 12px 26px rgba(20, 18, 41, 0.18);
-        }
-
-        .clarvo-goal-track {
-            width: 100%;
-            height: 6px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.14);
-            overflow: hidden;
-            margin-top: 12px;
-        }
-
-        .clarvo-goal-fill {
-            height: 100%;
-            border-radius: 999px;
-            background: linear-gradient(90deg, #5B3FD9 0%, #38BDF8 55%, #10B981 100%);
-            transition: width 0.25s ease;
-        }
-
-        .clarvo-header-banner {
-            background: #FFFFFF;
-            border: 1px solid #E6E4F2;
-            border-radius: 18px;
-            padding: 1.35rem 1.65rem;
-            margin-bottom: 1.15rem;
-            box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04);
-        }
-
-        .clarvo-header-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-
-        .clarvo-user-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            background: #F4F3FA;
-            border: 1px solid #E6E4F2;
-            border-radius: 999px;
-            padding: 5px 12px 5px 5px;
-        }
-
-        .clarvo-avatar-img {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            object-fit: cover;
-            border: 1px solid #DCD8F0;
-        }
-
-        .clarvo-breadcrumb {
-            font-size: 0.78rem;
-            color: #7A7894 !important;
-            margin-bottom: 0.3rem;
-        }
-
-        .clarvo-tag {
-            display: inline-block;
-            padding: 3px 10px;
-            border-radius: 999px;
-            font-size: 0.72rem;
-            font-weight: 700;
-            background: #EFECFB;
-            color: #5B3FD9 !important;
-            -webkit-text-fill-color: #5B3FD9 !important;
-            margin-bottom: 0.45rem;
-        }
-
-        .clarvo-card {
-            background: #FFFFFF;
-            border: 1px solid #E6E4F2;
-            border-radius: 16px;
-            padding: 1.15rem 1.25rem;
-            box-shadow: 0 6px 20px rgba(18, 17, 39, 0.04);
-            transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-            margin-bottom: 0.75rem;
-        }
-
-        .clarvo-card:hover {
-            transform: translateY(-2px);
-            border-color: #C7C1F2;
-            box-shadow: 0 12px 26px rgba(91, 63, 217, 0.08);
-        }
-
-        .clarvo-section-title {
-            font-size: 1rem;
-            font-weight: 700;
-            color: #121127 !important;
-            -webkit-text-fill-color: #121127 !important;
-            padding-bottom: 0.55rem;
-            margin-bottom: 0.7rem;
-            border-bottom: 1px solid #ECEAF6;
-        }
-
-        .clarvo-metric-label {
-            font-size: 0.76rem;
-            font-weight: 600;
-            color: #64627E !important;
-            -webkit-text-fill-color: #64627E !important;
-            margin-bottom: 0.3rem;
-        }
-
-        .clarvo-metric-val {
-            font-size: 1.65rem;
-            font-weight: 800;
-            color: #121127 !important;
-            -webkit-text-fill-color: #121127 !important;
-            line-height: 1.15;
-        }
-
-        .clarvo-metric-sub {
-            display: inline-block;
-            font-size: 0.74rem;
-            font-weight: 700;
-            color: #5B3FD9 !important;
-            -webkit-text-fill-color: #5B3FD9 !important;
-            background: #EFECFB;
-            padding: 2px 8px;
-            border-radius: 999px;
-            margin-top: 0.4rem;
-        }
-
-        .diff-badge {
-            display: inline-block;
-            padding: 2px 9px;
-            border-radius: 999px;
-            font-size: 0.72rem;
-            font-weight: 700;
-        }
-        .diff-easy { background: #ECFDF5; color: #059669 !important; -webkit-text-fill-color: #059669 !important; border: 1px solid #A7F3D0; }
-        .diff-medium { background: #FFFBEB; color: #D97706 !important; -webkit-text-fill-color: #D97706 !important; border: 1px solid #FDE68A; }
-        .diff-hard { background: #FEF2F2; color: #DC2626 !important; -webkit-text-fill-color: #DC2626 !important; border: 1px solid #FECACA; }
-
-        .clarvo-footer {
-            margin-top: 2.5rem;
-            padding-top: 1rem;
-            border-top: 1px solid #E6E4F2;
-            color: #7A7894 !important;
-            font-size: 0.82rem;
-            text-align: center;
-        }
-        </style>
-        """
-    ).strip()
-    st.markdown(css, unsafe_allow_html=True)
+    raw_css = """
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <style>
+    html, body, :root, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stHeader"], [data-testid="stDecoration"] {
+        color-scheme: light !important;
+        background-color: #F4F3FA !important;
+        color: #121127 !important;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    [data-testid="stHeader"] {
+        background-color: rgba(244, 243, 250, 0.92) !important;
+        backdrop-filter: blur(10px);
+        z-index: 999 !important;
+    }
+    [data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"], [data-testid="collapsedControl"] {
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        z-index: 1000 !important;
+    }
+    [data-testid="stSidebarCollapsedControl"] button, [data-testid="stExpandSidebarButton"] button, [data-testid="stSidebarCollapseButton"] button, [data-testid="collapsedControl"] button, button[kind="headerNoPadding"] {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        border: 1px solid #DCD8F0 !important;
+        border-radius: 10px !important;
+        min-width: 34px !important;
+        min-height: 34px !important;
+    }
+    [data-testid="stSidebarCollapsedControl"] svg, [data-testid="stExpandSidebarButton"] svg, [data-testid="stSidebarCollapseButton"] svg, [data-testid="collapsedControl"] svg, button[kind="headerNoPadding"] svg {
+        fill: #121127 !important;
+        color: #121127 !important;
+    }
+    [data-testid="stSidebar"], [data-testid="stSidebar"] > div, [data-testid="stSidebarContent"] {
+        background-color: #F8F7FC !important;
+        color: #121127 !important;
+        border-right: 1px solid #E6E4F2 !important;
+    }
+    [data-testid="stSidebar"] .block-container {
+        padding-top: 1.15rem;
+        padding-bottom: 1.15rem;
+        padding-left: 0.9rem;
+        padding-right: 0.9rem;
+    }
+    [data-testid="stToolbarActions"], [data-testid="stHeaderActionElements"], [data-testid="stDeployButton"], [data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stStatusWidget"], [data-testid="manage-app-button"], .stDeployButton, div[class*="viewerBadge"], div[class*="manageApp"] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+    h1, h2, h3, h4, h5, h6, p, span, li, label, div, [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li, [data-testid="stWidgetLabel"] label, [data-testid="stWidgetLabel"] p, [data-testid="stMetricLabel"] p, [data-testid="stMetricValue"] div, [data-testid="stCheckbox"] label, [data-testid="stCheckbox"] span, [data-testid="stRadio"] label, [data-testid="stRadio"] span {
+        color: #121127 !important;
+    }
+    [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
+        color: #64627E !important;
+    }
+    code, pre code {
+        background-color: #EFECFB !important;
+        color: #4C32C2 !important;
+        border: 1px solid #DDD6FE !important;
+        border-radius: 6px !important;
+        padding: 2px 6px !important;
+        font-weight: 600 !important;
+    }
+    [data-testid="stForm"], [data-testid="stExpander"], [data-testid="stExpander"] > div, [data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        border-color: #E6E4F2 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 6px 20px rgba(18, 17, 39, 0.04) !important;
+    }
+    .stTabs [data-baseweb="tab-list"] {
+        background-color: #FFFFFF !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 12px !important;
+        padding: 4px !important;
+        gap: 4px !important;
+    }
+    .stTabs [data-baseweb="tab"] {
+        background-color: transparent !important;
+        color: #64627E !important;
+        border-radius: 9px !important;
+        font-weight: 600 !important;
+    }
+    .stTabs [aria-selected="true"] {
+        background-color: #EFECFB !important;
+        color: #5B3FD9 !important;
+    }
+    [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea, [data-testid="stNumberInput"] input, [data-testid="stTextInput"] > div > div, [data-testid="stNumberInput"] > div > div, [data-baseweb="input"], [data-baseweb="input"] > div, [data-baseweb="base-input"], [data-baseweb="textarea"], [data-baseweb="select"] > div, [data-baseweb="select"] span, div[data-baseweb="input"] input, div[data-baseweb="base-input"] input {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        border-color: #DCD8F0 !important;
+    }
+    [data-testid="stNumberInput"] button {
+        background-color: #F4F3FA !important;
+        color: #121127 !important;
+        border-color: #DCD8F0 !important;
+    }
+    [data-testid="stVegaLiteChart"], [data-testid="stVegaLiteChart"] > div, [data-testid="stVegaLiteChart"] canvas, [data-testid="stDataFrame"], [data-testid="stDataFrame"] > div {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+    }
+    [data-testid="stAlert"], [data-testid="stAlert"] > div {
+        background-color: #FFFFFF !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 12px !important;
+        color: #121127 !important;
+    }
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] a {
+        color: #121127 !important;
+    }
+    .clarvo-brand-row {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 2px 4px 6px 4px;
+    }
+    .clarvo-brand-badge {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: #5445D6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        font-weight: 800;
+        font-size: 16px;
+        box-shadow: 0 6px 14px rgba(84, 69, 214, 0.25);
+    }
+    .clarvo-brand-title {
+        font-weight: 800;
+        font-size: 1.18rem;
+        line-height: 1.15;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
+    .clarvo-sub-status {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 0.78rem;
+        color: #6E6C88 !important;
+        -webkit-text-fill-color: #6E6C88 !important;
+        padding: 0 6px 12px 6px;
+        margin-bottom: 4px;
+    }
+    .clarvo-live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #10B981;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+    [data-testid="stSidebar"] div[data-testid="stButton"] > button, [data-testid="stSidebar"] button {
+        width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
+        background-color: transparent !important;
+        color: #2B2942 !important;
+        border: 1px solid transparent !important;
+        border-radius: 14px !important;
+        padding: 0.58rem 0.9rem !important;
+        font-weight: 600 !important;
+        font-size: 0.9rem !important;
+        transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease !important;
+        margin-bottom: 2px !important;
+        box-shadow: none !important;
+    }
+    [data-testid="stSidebar"] div[data-testid="stButton"] > button > div, [data-testid="stSidebar"] div[data-testid="stButton"] > button p, [data-testid="stSidebar"] div[data-testid="stButton"] > button span {
+        width: 100% !important;
+        text-align: left !important;
+        justify-content: flex-start !important;
+        color: #2B2942 !important;
+        -webkit-text-fill-color: #2B2942 !important;
+    }
+    [data-testid="stSidebar"] div[data-testid="stButton"] > button:hover {
+        background-color: #ECEAF7 !important;
+        color: #121127 !important;
+        transform: translateX(2px);
+    }
+    [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] {
+        background: #5445D6 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #5445D6 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 8px 18px rgba(84, 69, 214, 0.25) !important;
+    }
+    [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] > div, [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] p, [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] span {
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }
+    .clarvo-sub-spacer {
+        padding-left: 14px;
+        border-left: 2px solid #E4E1F4;
+        margin-left: 12px;
+        margin-top: 2px;
+        margin-bottom: 6px;
+    }
+    .clarvo-pill-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 8px;
+        background: #ECEAF7;
+        color: #2B2942 !important;
+        -webkit-text-fill-color: #2B2942 !important;
+        font-size: 0.76rem;
+        font-weight: 700;
+        margin-top: 7px;
+    }
+    .clarvo-ring-dot {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 3px solid #10B981;
+        margin-top: 12px;
+    }
+    .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"], .stDownloadButton > button[kind="primary"] {
+        background: #5B3FD9 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #5B3FD9 !important;
+        border-radius: 11px !important;
+        font-weight: 600 !important;
+        box-shadow: 0 6px 16px rgba(91, 63, 217, 0.22) !important;
+    }
+    .stButton > button[kind="primary"] p, .stButton > button[kind="primary"] span, .stFormSubmitButton > button[kind="primary"] p, .stFormSubmitButton > button[kind="primary"] span, .stDownloadButton > button[kind="primary"] p, .stDownloadButton > button[kind="primary"] span {
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+    }
+    .stButton > button[kind="secondary"], .stFormSubmitButton > button[kind="secondary"], .stDownloadButton > button[kind="secondary"] {
+        background: #FFFFFF !important;
+        color: #121127 !important;
+        border: 1px solid #DCD8F0 !important;
+        border-radius: 11px !important;
+        font-weight: 600 !important;
+    }
+    .stButton > button[kind="secondary"] p, .stButton > button[kind="secondary"] span, .stFormSubmitButton > button[kind="secondary"] p, .stFormSubmitButton > button[kind="secondary"] span, .stDownloadButton > button[kind="secondary"] p, .stDownloadButton > button[kind="secondary"] span {
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
+    .clarvo-goal-card {
+        background: #141229;
+        border: 1px solid #262346;
+        border-radius: 18px;
+        padding: 16px 18px;
+        color: #FFFFFF !important;
+        margin-top: 16px;
+        box-shadow: 0 12px 26px rgba(20, 18, 41, 0.18);
+    }
+    .clarvo-goal-track {
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+        margin-top: 12px;
+    }
+    .clarvo-goal-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #5B3FD9 0%, #38BDF8 55%, #10B981 100%);
+        transition: width 0.25s ease;
+    }
+    .clarvo-header-banner {
+        background: #FFFFFF;
+        border: 1px solid #E6E4F2;
+        border-radius: 18px;
+        padding: 1.35rem 1.65rem;
+        margin-bottom: 1.15rem;
+        box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04);
+    }
+    .clarvo-header-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .clarvo-user-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: #F4F3FA;
+        border: 1px solid #E6E4F2;
+        border-radius: 999px;
+        padding: 5px 12px 5px 5px;
+    }
+    .clarvo-avatar-img {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 1px solid #DCD8F0;
+    }
+    .clarvo-breadcrumb {
+        font-size: 0.78rem;
+        color: #7A7894 !important;
+        margin-bottom: 0.3rem;
+    }
+    .clarvo-tag {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: #EFECFB;
+        color: #5B3FD9 !important;
+        -webkit-text-fill-color: #5B3FD9 !important;
+        margin-bottom: 0.45rem;
+    }
+    .clarvo-card {
+        background: #FFFFFF;
+        border: 1px solid #E6E4F2;
+        border-radius: 16px;
+        padding: 1.15rem 1.25rem;
+        box-shadow: 0 6px 20px rgba(18, 17, 39, 0.04);
+        transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+        margin-bottom: 0.75rem;
+    }
+    .clarvo-card:hover {
+        transform: translateY(-2px);
+        border-color: #C7C1F2;
+        box-shadow: 0 12px 26px rgba(91, 63, 217, 0.08);
+    }
+    .clarvo-section-title {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        padding-bottom: 0.55rem;
+        margin-bottom: 0.7rem;
+        border-bottom: 1px solid #ECEAF6;
+    }
+    .clarvo-metric-label {
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: #64627E !important;
+        -webkit-text-fill-color: #64627E !important;
+        margin-bottom: 0.3rem;
+    }
+    .clarvo-metric-val {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        line-height: 1.15;
+    }
+    .clarvo-metric-sub {
+        display: inline-block;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: #5B3FD9 !important;
+        -webkit-text-fill-color: #5B3FD9 !important;
+        background: #EFECFB;
+        padding: 2px 8px;
+        border-radius: 999px;
+        margin-top: 0.4rem;
+    }
+    .diff-badge {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+    }
+    .diff-easy { background: #ECFDF5; color: #059669 !important; -webkit-text-fill-color: #059669 !important; border: 1px solid #A7F3D0; }
+    .diff-medium { background: #FFFBEB; color: #D97706 !important; -webkit-text-fill-color: #D97706 !important; border: 1px solid #FDE68A; }
+    .diff-hard { background: #FEF2F2; color: #DC2626 !important; -webkit-text-fill-color: #DC2626 !important; border: 1px solid #FECACA; }
+    .clarvo-footer {
+        margin-top: 2.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid #E6E4F2;
+        color: #7A7894 !important;
+        font-size: 0.82rem;
+        text-align: center;
+    }
+    </style>
+    """
+    st.markdown(_compact_html(raw_css), unsafe_allow_html=True)
 
 
 def build_avatar_data_uri(name: str, avatar_url: str = "") -> str:
@@ -560,7 +422,18 @@ def build_avatar_data_uri(name: str, avatar_url: str = "") -> str:
 
 def render_clarvo_sidebar_header(brand_name: str = "Clarvo", status_text: str = "Quiz Studio · Active") -> None:
     st.markdown(
-        f"""<div class="clarvo-brand-row"><div class="clarvo-brand-badge"><i class="fa-solid fa-gauge-high"></i></div><div class="clarvo-brand-title">{brand_name}</div></div><div class="clarvo-sub-status"><span class="clarvo-live-dot"></span><span>{status_text}</span></div>""",
+        _compact_html(
+            f"""
+            <div class="clarvo-brand-row">
+                <div class="clarvo-brand-badge"><i class="fa-solid fa-gauge-high"></i></div>
+                <div class="clarvo-brand-title">{brand_name}</div>
+            </div>
+            <div class="clarvo-sub-status">
+                <span class="clarvo-live-dot"></span>
+                <span>{status_text}</span>
+            </div>
+            """
+        ),
         unsafe_allow_html=True,
     )
 
@@ -638,7 +511,7 @@ def render_clarvo_tree_nav(
         for child in (node.get("children") or []):
             icon_map[child["label"]] = child.get("fa_icon") or "fa-solid fa-angle-right"
 
-    items_js = ",\n".join(f'"{k}": "{v}"' for k, v in icon_map.items())
+    items_js = ", ".join(f'"{k}": "{v}"' for k, v in icon_map.items())
     components.html(
         f"""<script>(function(){{const icons={{{items_js}}};const doc=window.parent.document;doc.querySelectorAll('[data-testid="stSidebar"] button').forEach(btn=>{{const p=btn.querySelector('p');if(!p)return;const txt=p.innerText.trim();const cls=icons[txt];if(!cls)return;if(!p.querySelector('i.fa-clarvo-nav')){{const i=doc.createElement('i');i.className=cls+' fa-clarvo-nav';i.style.marginRight='10px';i.style.width='16px';i.style.textAlign='center';p.prepend(i);}}}});}})();</script>""",
         height=0,
@@ -656,7 +529,20 @@ def render_clarvo_goal_card(
     safe_target = max(1, target_val)
     pct = max(4, min(100, int((current_val / safe_target) * 100)))
     st.markdown(
-        f"""<div class="clarvo-goal-card"><div style="font-size:0.8rem;color:#B7B5CC !important;-webkit-text-fill-color:#B7B5CC !important;font-weight:600;"><i class="fa-solid fa-bullseye" style="margin-right:6px;"></i>{label}</div><div style="margin-top:8px;"><span style="font-size:1.55rem;font-weight:800;color:#FFFFFF !important;-webkit-text-fill-color:#FFFFFF !important;">{current_val:,}</span><span style="font-size:0.82rem;color:#9593AD !important;-webkit-text-fill-color:#9593AD !important;"> / {safe_target:,} {unit_suffix}</span></div><div class="clarvo-goal-track"><div class="clarvo-goal-fill" style="width:{pct}%;"></div></div></div>""",
+        _compact_html(
+            f"""
+            <div class="clarvo-goal-card">
+                <div style="font-size:0.8rem;color:#B7B5CC !important;-webkit-text-fill-color:#B7B5CC !important;font-weight:600;"><i class="fa-solid fa-bullseye" style="margin-right:6px;"></i>{label}</div>
+                <div style="margin-top:8px;">
+                    <span style="font-size:1.55rem;font-weight:800;color:#FFFFFF !important;-webkit-text-fill-color:#FFFFFF !important;">{current_val:,}</span>
+                    <span style="font-size:0.82rem;color:#9593AD !important;-webkit-text-fill-color:#9593AD !important;"> / {safe_target:,} {unit_suffix}</span>
+                </div>
+                <div class="clarvo-goal-track">
+                    <div class="clarvo-goal-fill" style="width:{pct}%;"></div>
+                </div>
+            </div>
+            """
+        ),
         unsafe_allow_html=True,
     )
 
@@ -673,7 +559,26 @@ def render_dashboard_header(
     avatar_src = build_avatar_data_uri(display_name, avatar_url)
     notif_text = f"{badge_count} alerts" if badge_count else "Up to date"
     st.markdown(
-        f"""<div class="clarvo-header-banner"><div class="clarvo-breadcrumb">{breadcrumb}</div><div class="clarvo-header-top"><div><h1 style="margin:0 0 0.25rem 0;color:#121127;">{title}</h1><p style="margin:0;color:#64627E;">{subtitle}</p></div><div class="clarvo-user-pill"><img class="clarvo-avatar-img" src="{avatar_src}" alt="Profile avatar" /><div><div style="font-size:0.84rem;font-weight:700;color:#121127;line-height:1.15;">{display_name}</div><div style="font-size:0.71rem;color:#64627E;">{role_label} &bull; <i class="fa-regular fa-bell"></i> {notif_text}</div></div></div></div></div>""",
+        _compact_html(
+            f"""
+            <div class="clarvo-header-banner">
+                <div class="clarvo-breadcrumb">{breadcrumb}</div>
+                <div class="clarvo-header-top">
+                    <div>
+                        <h1 style="margin:0 0 0.25rem 0;color:#121127;">{title}</h1>
+                        <p style="margin:0;color:#64627E;">{subtitle}</p>
+                    </div>
+                    <div class="clarvo-user-pill">
+                        <img class="clarvo-avatar-img" src="{avatar_src}" alt="Profile avatar" />
+                        <div>
+                            <div style="font-size:0.84rem;font-weight:700;color:#121127;line-height:1.15;">{display_name}</div>
+                            <div style="font-size:0.71rem;color:#64627E;">{role_label} &bull; <i class="fa-regular fa-bell"></i> {notif_text}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            """
+        ),
         unsafe_allow_html=True,
     )
 
@@ -681,7 +586,15 @@ def render_dashboard_header(
 def render_metric_card(label: str, value: str, subtext: str = "") -> None:
     sub_html = f"<div class='clarvo-metric-sub'>{subtext}</div>" if subtext else ""
     st.markdown(
-        f"""<div class="clarvo-card"><div class="clarvo-metric-label">{label}</div><div class="clarvo-metric-val">{value}</div>{sub_html}</div>""",
+        _compact_html(
+            f"""
+            <div class="clarvo-card">
+                <div class="clarvo-metric-label">{label}</div>
+                <div class="clarvo-metric-val">{value}</div>
+                {sub_html}
+            </div>
+            """
+        ),
         unsafe_allow_html=True,
     )
 
@@ -707,6 +620,12 @@ def build_share_url(slug: str) -> str:
 
 def render_footer(platform_name: str = "Clarvo Quiz") -> None:
     st.markdown(
-        f"""<div class="clarvo-footer"><strong>{platform_name}</strong> &bull; AI Quiz Management System &bull; Clarvo Light Workspace</div>""",
+        _compact_html(
+            f"""
+            <div class="clarvo-footer">
+                <strong>{platform_name}</strong> &bull; AI Quiz Management System &bull; Clarvo Light Workspace
+            </div>
+            """
+        ),
         unsafe_allow_html=True,
     )

@@ -100,6 +100,17 @@ def _build_registration_growth_payload(users_all: list[dict]) -> tuple[list[dict
     return groups, series_meta
 
 
+def _build_performance_points(attempts_all: list[dict]) -> list[dict]:
+    if not attempts_all:
+        return []
+    df_a = pd.DataFrame(attempts_all).copy()
+    grouped = df_a.groupby("quiz_title", as_index=False)["score_percentage"].mean()
+    return [
+        {"label": str(row["quiz_title"]), "value": round(float(row["score_percentage"]), 1)}
+        for _, row in grouped.iterrows()
+    ]
+
+
 # ==================== SHARED QUIZ LANDING + LOGIN GATE ====================
 def render_shared_quiz_gate(slug: str) -> None:
     quiz = db.get_quiz_with_questions_by_slug(slug)
@@ -850,13 +861,13 @@ def render_admin_dashboard() -> None:
             )
 
         with g2:
-            with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>📊 Quiz Performance Analytics</div>", unsafe_allow_html=True)
-                if attempts_all:
-                    df_a = pd.DataFrame(attempts_all)
-                    st.line_chart(df_a.groupby("quiz_title")["score_percentage"].mean(), height=215, color="#5B3FD9")
-                else:
-                    st.info("No quiz attempts yet.")
+            perf_points = _build_performance_points(attempts_all)
+            ui.render_performance_area_card(
+                points=perf_points,
+                title="Quiz Performance Analytics",
+                subtitle="Average score trend across quizzes",
+                pill_label="Analytics",
+            )
 
         r1, r2, r3 = st.columns(3)
         with r1:

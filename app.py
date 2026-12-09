@@ -46,6 +46,13 @@ if query_slug and not st.session_state.get("active_quiz"):
 user = auth.current_user()
 
 
+def _brand_name() -> str:
+    raw = db.get_setting("platform_name", "Ai Quiz") or "Ai Quiz"
+    if "coralquiz" in raw.lower() or "clarvo" in raw.lower():
+        return "Ai Quiz"
+    return raw
+
+
 def launch_quiz(quiz_payload: dict) -> None:
     st.session_state["active_quiz"] = quiz_payload
     st.session_state["quiz_start_ts"] = time.time()
@@ -212,7 +219,7 @@ def render_shared_quiz_gate(slug: str) -> None:
 
 # ==================== AUTHENTICATION SCREEN ====================
 def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
-    platform_name = db.get_setting("platform_name", "Ai Quiz")
+    platform_name = _brand_name()
     st.markdown(
         f"""
         <div class="clarvo-header-banner">
@@ -441,10 +448,10 @@ def render_active_quiz_runner() -> None:
             for idx, item in enumerate(res["snapshot"], 1)
         ]
         ui.render_activity_feed_card(
-            "Question-by-Question Review",
-            review_feed,
-            "No questions reviewed.",
-            max_items=len(review_feed) or 5,
+            title="Question-by-Question Review",
+            items=review_feed,
+            empty_text="No questions reviewed.",
+            max_items=max(1, len(review_feed)),
         )
 
 
@@ -656,7 +663,7 @@ def render_user_dashboard() -> None:
                 }
                 for act in attempts[:5]
             ]
-            ui.render_activity_feed_card("Recent Quiz Activity", u_act_items, "No attempts yet.")
+            ui.render_activity_feed_card(title="Recent Quiz Activity", items=u_act_items, empty_text="No attempts yet.")
 
         with a2:
             u_badge_items = [
@@ -668,20 +675,19 @@ def render_user_dashboard() -> None:
                 }
                 for b in badges[:5]
             ]
-            ui.render_activity_feed_card("Recent Achievements", u_badge_items, "Complete quizzes to unlock badges.")
+            ui.render_activity_feed_card(title="Recent Achievements", items=u_badge_items, empty_text="Complete quizzes to unlock badges.")
 
         st.markdown("<div class='clarvo-section-title' style='margin-top:0.5rem;'>Recommended Quizzes</div>", unsafe_allow_html=True)
         _render_quiz_cards(public_quizzes[:4], "u_rec")
 
     elif picked == "Explore Quizzes":
-        with st.container(border=True):
-            f1, f2, f3 = st.columns([2, 1, 1])
-            with f1:
-                q_search = st.text_input("Search quizzes", value=search_query, placeholder="Title, topic, description...")
-            with f2:
-                q_cat = st.selectbox("Category", ["All"] + db.get_category_names())
-            with f3:
-                q_diff = st.selectbox("Difficulty", ["All", "Easy", "Medium", "Hard"])
+        f1, f2, f3 = st.columns([2, 1, 1])
+        with f1:
+            q_search = st.text_input("Search quizzes", value=search_query, placeholder="Title, topic, description...")
+        with f2:
+            q_cat = st.selectbox("Category", ["All"] + db.get_category_names())
+        with f3:
+            q_diff = st.selectbox("Difficulty", ["All", "Easy", "Medium", "Hard"])
         filtered = db.get_quizzes(search=q_search, category=q_cat, difficulty=q_diff, include_private=False, public_catalog_only=True)
         _render_quiz_cards(filtered, "u_exp")
 
@@ -731,14 +737,13 @@ def render_user_dashboard() -> None:
         if not attempts:
             st.info("No quiz attempts recorded yet.")
         else:
-            with st.container(border=True):
-                h1, h2, h3 = st.columns([2, 1, 1])
-                with h1:
-                    h_q = st.text_input("Search attempt by quiz title", value=search_query)
-                with h2:
-                    h_min = st.slider("Min Score %", 0, 100, 0)
-                with h3:
-                    h_sort = st.selectbox("Sort", ["Newest", "Highest Score", "Fastest"])
+            h1, h2, h3 = st.columns([2, 1, 1])
+            with h1:
+                h_q = st.text_input("Search attempt by quiz title", value=search_query)
+            with h2:
+                h_min = st.slider("Min Score %", 0, 100, 0)
+            with h3:
+                h_sort = st.selectbox("Sort", ["Newest", "Highest Score", "Fastest"])
 
             rows = [a for a in attempts if h_q.strip().lower() in a["quiz_title"].lower() and a["score_percentage"] >= h_min]
             if h_sort == "Highest Score":
@@ -755,7 +760,7 @@ def render_user_dashboard() -> None:
                 }
                 for att in rows[:10]
             ]
-            ui.render_activity_feed_card("Attempt Summary", history_feed, "No matching attempts.", max_items=10)
+            ui.render_activity_feed_card(title="Attempt Summary", items=history_feed, empty_text="No matching attempts.", max_items=max(1, len(history_feed)))
 
             for att in rows:
                 mins, secs = divmod(att["time_taken_seconds"], 60)
@@ -788,7 +793,7 @@ def render_user_dashboard() -> None:
                 }
                 for idx, row in enumerate(lb[:10], 1)
             ]
-            ui.render_activity_feed_card(f"{period} Top Learners", lb_feed, "No rankings yet.", max_items=10)
+            ui.render_activity_feed_card(title=f"{period} Top Learners", items=lb_feed, empty_text="No rankings yet.", max_items=max(1, len(lb_feed)))
 
             df_lb = pd.DataFrame(lb)[["username", "total_points", "quizzes_completed", "average_score", "badge_count"]]
             df_lb.index = range(1, len(df_lb) + 1)
@@ -810,7 +815,7 @@ def render_user_dashboard() -> None:
                 }
                 for b in badges
             ]
-            ui.render_activity_feed_card("Unlocked Achievements", all_badges_feed, "No badges yet.", max_items=len(all_badges_feed))
+            ui.render_activity_feed_card(title="Unlocked Achievements", items=all_badges_feed, empty_text="No badges yet.", max_items=max(1, len(all_badges_feed)))
 
     elif picked == "Reports":
         if not attempts:
@@ -848,8 +853,8 @@ def render_user_dashboard() -> None:
 
     elif picked == "Settings":
         ui.render_activity_feed_card(
-            "Workspace Configuration",
-            [
+            title="Workspace Configuration",
+            items=[
                 {
                     "icon": "fa-solid fa-palette",
                     "actor": "Ai Quiz Light Workspace",
@@ -860,7 +865,7 @@ def render_user_dashboard() -> None:
             max_items=1,
         )
 
-    ui.render_footer(db.get_setting("platform_name", "Ai Quiz"))
+    ui.render_footer(_brand_name())
 
 
 # ==================== ADMIN DASHBOARD ====================
@@ -998,23 +1003,23 @@ def render_admin_dashboard() -> None:
         r1, r2, r3 = st.columns(3)
         with r1:
             ui.render_activity_feed_card(
-                "Latest Registered Users",
-                _build_latest_users_feed(users_all),
-                "No registered users yet.",
+                title="Latest Registered Users",
+                items=_build_latest_users_feed(users_all),
+                empty_text="No registered users yet.",
             )
 
         with r2:
             ui.render_activity_feed_card(
-                "Recently Completed Quizzes",
-                _build_completed_quizzes_feed(attempts_all),
-                "No completed quizzes yet.",
+                title="Recently Completed Quizzes",
+                items=_build_completed_quizzes_feed(attempts_all),
+                empty_text="No completed quizzes yet.",
             )
 
         with r3:
             ui.render_activity_feed_card(
-                "Recently Created Quizzes",
-                _build_created_quizzes_feed(quizzes_all),
-                "No quizzes created yet.",
+                title="Recently Created Quizzes",
+                items=_build_created_quizzes_feed(quizzes_all),
+                empty_text="No quizzes created yet.",
             )
 
     elif picked == "Live Analytics":
@@ -1043,9 +1048,9 @@ def render_admin_dashboard() -> None:
                 )
 
             ui.render_activity_feed_card(
-                "Live Attempt Stream",
-                _build_completed_quizzes_feed(attempts_all),
-                "No attempts yet.",
+                title="Live Attempt Stream",
+                items=_build_completed_quizzes_feed(attempts_all),
+                empty_text="No attempts yet.",
                 max_items=8,
             )
 
@@ -1057,8 +1062,7 @@ def render_admin_dashboard() -> None:
             st.info("No live attempt activity recorded yet.")
 
     elif picked in ("Audience", "Manage Users"):
-        with st.container(border=True):
-            q_aud = st.text_input("Filter users by username, email, or name", value=search_query)
+        q_aud = st.text_input("Filter users by username, email, or name", value=search_query)
         filtered_users = [
             u for u in users_all
             if q_aud.strip().lower() in f"{u['username']} {u['email']} {u.get('full_name', '')}".lower()
@@ -1097,8 +1101,7 @@ def render_admin_dashboard() -> None:
             st.info("No quizzes exist yet.")
             return
 
-        with st.container(border=True):
-            lib_filter = st.text_input("Filter library by title or category", value=search_query)
+        lib_filter = st.text_input("Filter library by title or category", value=search_query)
         matching_quizzes = [
             q for q in quizzes_all
             if lib_filter.strip().lower() in f"{q['title']} {q['category']} {q['difficulty']}".lower()
@@ -1233,7 +1236,7 @@ def render_admin_dashboard() -> None:
                 }
                 for c in cats_det
             ]
-            ui.render_activity_feed_card("Categories Overview", cat_feed, "No categories yet.", max_items=len(cat_feed))
+            ui.render_activity_feed_card(title="Categories Overview", items=cat_feed, empty_text="No categories yet.", max_items=max(1, len(cat_feed)))
         with st.form("add_cat_form"):
             st.markdown("<div class='clarvo-section-title'>Add New Category</div>", unsafe_allow_html=True)
             cname = st.text_input("New Category Name")
@@ -1256,7 +1259,7 @@ def render_admin_dashboard() -> None:
             }
             for qz in quizzes_all
         ]
-        ui.render_activity_feed_card("Active Share Links", camp_feed, "No quizzes available.", max_items=len(camp_feed) or 5)
+        ui.render_activity_feed_card(title="Active Share Links", items=camp_feed, empty_text="No quizzes available.", max_items=max(1, len(camp_feed)))
         for qz in quizzes_all:
             link = ui.build_share_url(qz["share_slug"])
             with st.expander(f"Copy Link — {qz['title']}"):
@@ -1347,7 +1350,7 @@ def render_admin_dashboard() -> None:
     elif picked == "Platform Settings":
         with st.form("gen_settings_form"):
             st.markdown("<div class='clarvo-section-title'>General Platform Rules</div>", unsafe_allow_html=True)
-            pname = st.text_input("Platform Name", value=db.get_setting("platform_name", "Ai Quiz"))
+            pname = st.text_input("Platform Name", value=_brand_name())
             base_url = st.text_input("Public Base URL (optional, e.g. https://yourapp.streamlit.app)", value=st.session_state.get("public_base_url", ""))
             def_tl = st.number_input("Default Quiz Timer (seconds)", 30, 7200, int(db.get_setting("default_time_limit", "300")))
             def_pass = st.number_input("Default Passing Score (%)", 0, 100, int(db.get_setting("default_passing_score", "60")))
@@ -1364,7 +1367,7 @@ def render_admin_dashboard() -> None:
                 st.session_state["public_base_url"] = base_url.strip()
                 st.success("General settings saved.")
 
-    ui.render_footer(db.get_setting("platform_name", "Ai Quiz"))
+    ui.render_footer(_brand_name())
 
 
 # ==================== TOP-LEVEL ROUTING & ROLE ENFORCEMENT ====================

@@ -110,8 +110,6 @@ def inject_clarvo_light_theme() -> None:
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
         color: #8E8CA6 !important;
     }
-
-    /* Light Code Blocks & Inline Code */
     code, pre, pre code, [data-testid="stCode"], [data-testid="stCode"] > div, [data-testid="stCodeBlock"], [data-testid="stCodeBlock"] > div {
         background-color: #F8F7FC !important;
         color: #121127 !important;
@@ -126,8 +124,6 @@ def inject_clarvo_light_theme() -> None:
     pre {
         padding: 12px 14px !important;
     }
-
-    /* Unified Light Card Containers */
     [data-testid="stForm"], [data-testid="stExpander"], [data-testid="stExpander"] > div, [data-testid="stExpanderDetails"], [data-testid="stVerticalBlockBorderWrapper"] {
         background-color: #FFFFFF !important;
         color: #121127 !important;
@@ -147,8 +143,6 @@ def inject_clarvo_light_theme() -> None:
         fill: #121127 !important;
         color: #121127 !important;
     }
-
-    /* Tabs */
     .stTabs [data-baseweb="tab-list"] {
         background-color: #FFFFFF !important;
         border: 1px solid #E6E4F2 !important;
@@ -168,8 +162,6 @@ def inject_clarvo_light_theme() -> None:
         background-color: #EFECFB !important;
         color: #5445D6 !important;
     }
-
-    /* Inputs, Textareas, NumberInputs, Selectboxes & Popover Menus */
     [data-testid="stTextInput"] input,
     [data-testid="stTextArea"] textarea,
     [data-testid="stNumberInput"] input,
@@ -246,8 +238,6 @@ def inject_clarvo_light_theme() -> None:
         color: #121127 !important;
         border-color: #E6E4F2 !important;
     }
-
-    /* DataFrames, Glide DataGrid & Tables (Light Mode Forced) */
     [data-testid="stDataFrame"],
     [data-testid="stDataFrame"] > div,
     [data-testid="stDataFrame"] > div > div,
@@ -305,7 +295,6 @@ def inject_clarvo_light_theme() -> None:
         -webkit-text-fill-color: #121127 !important;
         border-bottom: 1px solid #F1EFF9 !important;
     }
-
     [data-testid="stVegaLiteChart"], [data-testid="stVegaLiteChart"] > div, [data-testid="stVegaLiteChart"] canvas {
         background-color: #FFFFFF !important;
         color: #121127 !important;
@@ -320,8 +309,6 @@ def inject_clarvo_light_theme() -> None:
     [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] a {
         color: #121127 !important;
     }
-
-    /* Radio Groups & Quiz Option Cards */
     [data-testid="stRadio"] > div[role="radiogroup"] {
         background: #FFFFFF !important;
         border: 1px solid #E6E4F2 !important;
@@ -343,14 +330,11 @@ def inject_clarvo_light_theme() -> None:
         background-color: #F3F0FC !important;
         border-color: #D2CCF5 !important;
     }
-
     hr {
         border: none !important;
         border-top: 1px solid #ECEAF6 !important;
         margin: 1.25rem 0 !important;
     }
-
-    /* Sidebar Brand & Nav */
     .clarvo-brand-row {
         display: flex;
         align-items: center;
@@ -467,8 +451,6 @@ def inject_clarvo_light_theme() -> None:
         border: 3px solid #10B981;
         margin-top: 12px;
     }
-
-    /* Main Area Buttons (Primary & Secondary) */
     [data-testid="stMain"] button[kind="primary"],
     [data-testid="stMain"] .stButton > button[kind="primary"],
     [data-testid="stMain"] .stFormSubmitButton > button[kind="primary"],
@@ -510,8 +492,6 @@ def inject_clarvo_light_theme() -> None:
         background: #F8F7FC !important;
         border-color: #D2CCF5 !important;
     }
-
-    /* Dark Goal Card in Sidebar */
     [data-testid="stSidebar"] .clarvo-goal-card, [data-testid="stSidebar"] .clarvo-goal-card div, [data-testid="stSidebar"] .clarvo-goal-card span, [data-testid="stSidebar"] .clarvo-goal-card i {
         color: #FFFFFF !important;
         -webkit-text-fill-color: #FFFFFF !important;
@@ -555,8 +535,6 @@ def inject_clarvo_light_theme() -> None:
         background: linear-gradient(90deg, #5445D6 0%, #38BDF8 55%, #10B981 100%);
         transition: width 0.25s ease;
     }
-
-    /* Unified Card & Header Components */
     .clarvo-header-banner {
         background: #FFFFFF;
         border: 1px solid #E6E4F2;
@@ -848,6 +826,85 @@ def render_clarvo_goal_card(
         ),
         unsafe_allow_html=True,
     )
+
+
+def render_question_option_card(
+    q_number: int,
+    total_questions: int,
+    question_text: str,
+    options: list[str],
+    selected_value: str | None = None,
+) -> None:
+    safe_opts = list(options or [])
+    rows_html = []
+
+    for idx, opt in enumerate(safe_opts):
+        is_sel = selected_value is not None and str(opt) == str(selected_value)
+        border_css = "border-bottom:1px solid #F1EFF9;" if idx < len(safe_opts) - 1 else ""
+
+        if is_sel:
+            circle_html = """
+            <div style="
+                width:24px;height:24px;border-radius:50%;
+                background:#141229;border:2px solid #141229;
+                display:flex;align-items:center;justify-content:center;
+                flex-shrink:0;margin-top:1px;
+            ">
+                <i class="fa-solid fa-check" style="font-size:11px;color:#FFFFFF;"></i>
+            </div>
+            """
+            label_weight = "700"
+            label_color = "#121127"
+        else:
+            circle_html = """
+            <div style="
+                width:24px;height:24px;border-radius:50%;
+                background:#FFFFFF;border:1.8px solid #D4D2E3;
+                flex-shrink:0;margin-top:1px;
+            "></div>
+            """
+            label_weight = "500"
+            label_color = "#2B2942"
+
+        rows_html.append(
+            f"""
+            <div style="
+                display:flex;align-items:flex-start;gap:14px;
+                padding:13px 4px;width:100%;box-sizing:border-box;{border_css}
+            ">
+                {circle_html}
+                <div style="
+                    font-size:14px;font-weight:{label_weight};color:{label_color};
+                    line-height:1.4;word-break:break-word;overflow-wrap:anywhere;flex:1;
+                ">{opt}</div>
+            </div>
+            """
+        )
+
+    html_block = f"""
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <div style="
+        background:#FFFFFF;
+        border:1px solid #E6E4F2;
+        border-radius:20px;
+        padding:20px 24px 14px 24px;
+        box-shadow:0 8px 24px rgba(18,17,39,0.04);
+        font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+        width:100%;
+        box-sizing:border-box;
+        margin-bottom:8px;
+    ">
+        <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.3;">Question {q_number} of {total_questions}</div>
+        <div style="font-size:12.5px;color:#8E8CA6;margin-top:2px;margin-bottom:12px;">Choose one answer</div>
+        <div style="font-size:14.5px;font-weight:600;color:#121127;padding-bottom:10px;border-bottom:1px solid #F1EFF9;line-height:1.45;">
+            {question_text}
+        </div>
+        {''.join(rows_html)}
+    </div>
+    """
+
+    row_h = 46 * len(safe_opts) + 115 + (max(0, len(question_text) - 70) // 65) * 20
+    components.html(_compact_html(html_block), height=max(240, row_h))
 
 
 def render_activity_feed_card(

@@ -110,15 +110,24 @@ def inject_clarvo_light_theme() -> None:
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
         color: #8E8CA6 !important;
     }
-    code, pre code {
-        background-color: #F4F3FA !important;
-        color: #4B4963 !important;
+
+    /* Light Code Blocks & Inline Code */
+    code, pre, pre code, [data-testid="stCode"], [data-testid="stCode"] > div, [data-testid="stCodeBlock"], [data-testid="stCodeBlock"] > div {
+        background-color: #F8F7FC !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
         border: 1px solid #E6E4F2 !important;
-        border-radius: 8px !important;
-        padding: 3px 8px !important;
+        border-radius: 10px !important;
+    }
+    code {
+        padding: 2px 7px !important;
         font-weight: 600 !important;
     }
-    /* Unified Card Container Styling across Forms, Expanders, Containers, DataFrames, Alerts */
+    pre {
+        padding: 12px 14px !important;
+    }
+
+    /* Unified Light Card Containers */
     [data-testid="stForm"], [data-testid="stExpander"], [data-testid="stExpander"] > div, [data-testid="stVerticalBlockBorderWrapper"] {
         background-color: #FFFFFF !important;
         color: #121127 !important;
@@ -131,6 +140,8 @@ def inject_clarvo_light_theme() -> None:
         font-weight: 600 !important;
         color: #121127 !important;
     }
+
+    /* Tabs */
     .stTabs [data-baseweb="tab-list"] {
         background-color: #FFFFFF !important;
         border: 1px solid #E6E4F2 !important;
@@ -150,24 +161,73 @@ def inject_clarvo_light_theme() -> None:
         background-color: #EFECFB !important;
         color: #5445D6 !important;
     }
-    [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea, [data-testid="stNumberInput"] input, [data-testid="stTextInput"] > div > div, [data-testid="stNumberInput"] > div > div, [data-baseweb="input"], [data-baseweb="input"] > div, [data-baseweb="base-input"], [data-baseweb="textarea"], [data-baseweb="select"] > div, [data-baseweb="select"] span, div[data-baseweb="input"] input, div[data-baseweb="base-input"] input {
+
+    /* Inputs, Textareas, NumberInputs, Selectboxes & Popover Menus */
+    [data-testid="stTextInput"] input,
+    [data-testid="stTextArea"] textarea,
+    [data-testid="stNumberInput"] input,
+    [data-testid="stTextInput"] > div > div,
+    [data-testid="stNumberInput"] > div > div,
+    [data-baseweb="input"],
+    [data-baseweb="input"] > div,
+    [data-baseweb="base-input"],
+    [data-baseweb="textarea"],
+    [data-baseweb="textarea"] > div,
+    [data-baseweb="select"],
+    [data-baseweb="select"] > div,
+    [data-baseweb="select"] > div > div,
+    [data-baseweb="select"] span,
+    [data-baseweb="select"] input,
+    div[data-baseweb="input"] input,
+    div[data-baseweb="base-input"] input {
         background-color: #FFFFFF !important;
         color: #121127 !important;
         -webkit-text-fill-color: #121127 !important;
         border-color: #E6E4F2 !important;
         border-radius: 12px !important;
     }
+    [data-baseweb="select"] svg {
+        fill: #121127 !important;
+        color: #121127 !important;
+    }
+    [data-baseweb="popover"],
+    [data-baseweb="popover"] > div,
+    [data-baseweb="menu"],
+    ul[data-testid="stSelectboxVirtualDropdown"],
+    ul[role="listbox"] {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 14px !important;
+        box-shadow: 0 12px 28px rgba(18, 17, 39, 0.08) !important;
+    }
+    li[role="option"],
+    [data-baseweb="menu"] li,
+    ul[role="listbox"] li {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
+    li[role="option"]:hover,
+    li[role="option"][aria-selected="true"],
+    [data-baseweb="menu"] li:hover {
+        background-color: #EFECFB !important;
+        color: #5445D6 !important;
+        -webkit-text-fill-color: #5445D6 !important;
+    }
     [data-testid="stNumberInput"] button {
         background-color: #F4F3FA !important;
         color: #121127 !important;
         border-color: #E6E4F2 !important;
     }
-    [data-testid="stDataFrame"], [data-testid="stDataFrame"] > div {
+
+    /* DataFrames & Charts */
+    [data-testid="stDataFrame"], [data-testid="stDataFrame"] > div, [data-testid="stDataFrame"] iframe {
         background-color: #FFFFFF !important;
         color: #121127 !important;
         border: 1px solid #E6E4F2 !important;
         border-radius: 18px !important;
-        padding: 6px !important;
         box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04) !important;
     }
     [data-testid="stVegaLiteChart"], [data-testid="stVegaLiteChart"] > div, [data-testid="stVegaLiteChart"] canvas {
@@ -196,6 +256,7 @@ def inject_clarvo_light_theme() -> None:
         border-top: 1px solid #ECEAF6 !important;
         margin: 1.25rem 0 !important;
     }
+
     /* Sidebar Brand & Nav */
     .clarvo-brand-row {
         display: flex;
@@ -313,7 +374,12 @@ def inject_clarvo_light_theme() -> None:
         border: 3px solid #10B981;
         margin-top: 12px;
     }
-    .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"], .stDownloadButton > button[kind="primary"] {
+
+    /* Main Area Buttons (Primary & Secondary) */
+    [data-testid="stMain"] button[kind="primary"],
+    [data-testid="stMain"] .stButton > button[kind="primary"],
+    [data-testid="stMain"] .stFormSubmitButton > button[kind="primary"],
+    [data-testid="stMain"] .stDownloadButton > button[kind="primary"] {
         background: #5445D6 !important;
         color: #FFFFFF !important;
         border: 1px solid #5445D6 !important;
@@ -321,11 +387,16 @@ def inject_clarvo_light_theme() -> None:
         font-weight: 600 !important;
         box-shadow: 0 6px 16px rgba(84, 69, 214, 0.2) !important;
     }
-    .stButton > button[kind="primary"] p, .stButton > button[kind="primary"] span, .stFormSubmitButton > button[kind="primary"] p, .stFormSubmitButton > button[kind="primary"] span, .stDownloadButton > button[kind="primary"] p, .stDownloadButton > button[kind="primary"] span {
+    [data-testid="stMain"] button[kind="primary"] p,
+    [data-testid="stMain"] button[kind="primary"] span,
+    [data-testid="stMain"] button[kind="primary"] div {
         color: #FFFFFF !important;
         -webkit-text-fill-color: #FFFFFF !important;
     }
-    .stButton > button[kind="secondary"], .stFormSubmitButton > button[kind="secondary"], .stDownloadButton > button[kind="secondary"] {
+    [data-testid="stMain"] button[kind="secondary"],
+    [data-testid="stMain"] .stButton > button:not([kind="primary"]),
+    [data-testid="stMain"] .stFormSubmitButton > button:not([kind="primary"]),
+    [data-testid="stMain"] .stDownloadButton > button:not([kind="primary"]) {
         background: #FFFFFF !important;
         color: #121127 !important;
         border: 1px solid #E6E4F2 !important;
@@ -333,10 +404,21 @@ def inject_clarvo_light_theme() -> None:
         font-weight: 600 !important;
         box-shadow: 0 2px 8px rgba(18, 17, 39, 0.03) !important;
     }
-    .stButton > button[kind="secondary"] p, .stButton > button[kind="secondary"] span, .stFormSubmitButton > button[kind="secondary"] p, .stFormSubmitButton > button[kind="secondary"] span, .stDownloadButton > button[kind="secondary"] p, .stDownloadButton > button[kind="secondary"] span {
+    [data-testid="stMain"] button[kind="secondary"] p,
+    [data-testid="stMain"] button[kind="secondary"] span,
+    [data-testid="stMain"] button[kind="secondary"] div,
+    [data-testid="stMain"] .stFormSubmitButton > button:not([kind="primary"]) p,
+    [data-testid="stMain"] .stFormSubmitButton > button:not([kind="primary"]) span,
+    [data-testid="stMain"] .stFormSubmitButton > button:not([kind="primary"]) div {
         color: #121127 !important;
         -webkit-text-fill-color: #121127 !important;
     }
+    [data-testid="stMain"] button:not([kind="primary"]):hover {
+        background: #F8F7FC !important;
+        border-color: #D2CCF5 !important;
+    }
+
+    /* Dark Goal Card in Sidebar */
     [data-testid="stSidebar"] .clarvo-goal-card, [data-testid="stSidebar"] .clarvo-goal-card div, [data-testid="stSidebar"] .clarvo-goal-card span, [data-testid="stSidebar"] .clarvo-goal-card i {
         color: #FFFFFF !important;
         -webkit-text-fill-color: #FFFFFF !important;
@@ -380,6 +462,7 @@ def inject_clarvo_light_theme() -> None:
         background: linear-gradient(90deg, #5445D6 0%, #38BDF8 55%, #10B981 100%);
         transition: width 0.25s ease;
     }
+
     /* Unified Card & Header Components */
     .clarvo-header-banner {
         background: #FFFFFF;
@@ -643,16 +726,15 @@ def render_clarvo_goal_card(
 
 def render_activity_feed_card(
     title: str,
-    items: list[dict],
+    items: list[dict] | None = None,
     empty_text: str = "No recent activity yet.",
     max_items: int = 5,
     height_px: int | None = None,
+    default_icon: str = "",
 ) -> None:
     """
-    Unified Activity-Feed Card used across the entire app:
-    - Rounded white container (#FFFFFF) with subtle border (#E6E4F2) & soft elevation
-    - Clean bold title
-    - Rows with circular pastel badge (icon or initials), bold actor + regular action text, muted timestamp below, and hairline divider
+    Unified Activity-Feed Card used across the entire app.
+    Safely handles any number of items and optional height/icon overrides.
     """
     palette = [
         ("#F3E5BE", "#7A5812"),
@@ -662,17 +744,20 @@ def render_activity_feed_card(
         ("#F6DDD2", "#8C4A2E"),
     ]
 
-    visible_items = (items or [])[:max_items]
+    safe_max = max(1, int(max_items or 5))
+    visible_items = list(items or [])[:safe_max]
+
     if not visible_items:
         rows_html = f'<div style="padding:18px 0;font-size:13px;color:#8E8CA6;">{empty_text}</div>'
+        item_count_for_height = 1
     else:
         rendered_rows = []
         for idx, item in enumerate(visible_items):
-            actor = str(item.get("actor", "Item"))
-            action = str(item.get("action", ""))
-            custom_sub = str(item.get("subtext", "")).strip()
-            stamp = custom_sub if custom_sub else _format_relative_stamp(str(item.get("timestamp", "")))
-            icon_cls = str(item.get("icon") or "").strip()
+            actor = str((item or {}).get("actor", "Item"))
+            action = str((item or {}).get("action", ""))
+            custom_sub = str((item or {}).get("subtext", "")).strip()
+            stamp = custom_sub if custom_sub else _format_relative_stamp(str((item or {}).get("timestamp", "")))
+            icon_cls = str((item or {}).get("icon") or default_icon or "").strip()
             bg_col, fg_col = palette[idx % len(palette)]
             border_css = "border-bottom:1px solid #F1EFF9;" if idx < len(visible_items) - 1 else ""
 
@@ -709,8 +794,14 @@ def render_activity_feed_card(
                 """
             )
         rows_html = "".join(rendered_rows)
+        item_count_for_height = len(visible_items)
 
-    computed_h = height_px if height_px is not None else max(150, 82 + max(1, len(visible_items)) * 61)
+    if height_px is not None:
+        computed_h = int(height_px)
+    elif item_count_for_height <= 5:
+        computed_h = 375
+    else:
+        computed_h = min(980, 92 + item_count_for_height * 63)
 
     html_block = f"""
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
@@ -1084,11 +1175,12 @@ def build_share_url(slug: str) -> str:
 
 
 def render_footer(platform_name: str = "Ai Quiz") -> None:
+    clean_name = platform_name if platform_name and "coralquiz" not in platform_name.lower() else "Ai Quiz"
     st.markdown(
         _compact_html(
             f"""
             <div class="clarvo-footer">
-                <strong>{platform_name}</strong> &bull; AI Quiz Management System &bull; Ai Quiz Light Workspace
+                <strong>{clean_name}</strong> &bull; AI Quiz Management System &bull; Ai Quiz Light Workspace
             </div>
             """
         ),

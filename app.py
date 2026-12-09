@@ -167,7 +167,6 @@ def _build_created_quizzes_feed(quizzes_all: list[dict]) -> list[dict]:
     return feed
 
 
-# ==================== SHARED QUIZ LANDING + LOGIN GATE ====================
 def render_shared_quiz_gate(slug: str) -> None:
     quiz = db.get_quiz_with_questions_by_slug(slug)
     st.markdown(
@@ -217,7 +216,6 @@ def render_shared_quiz_gate(slug: str) -> None:
                 st.rerun()
 
 
-# ==================== AUTHENTICATION SCREEN ====================
 def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
     platform_name = _brand_name()
     st.markdown(
@@ -299,7 +297,6 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
                     st.error(msg)
 
 
-# ==================== ACTIVE QUIZ RUNNER ====================
 def render_active_quiz_runner() -> None:
     quiz = st.session_state["active_quiz"]
     st.markdown(
@@ -532,7 +529,6 @@ def _render_quick_search_bar(placeholder: str, target_section_attr: str, target_
     return val
 
 
-# ==================== USER DASHBOARD ====================
 def render_user_dashboard() -> None:
     attempts = db.get_user_attempts(user["id"])
     badges = db.get_user_achievements(user["id"])
@@ -873,7 +869,6 @@ def render_user_dashboard() -> None:
     ui.render_footer(_brand_name())
 
 
-# ==================== ADMIN DASHBOARD ====================
 def render_admin_dashboard() -> None:
     if not auth.is_admin():
         st.error("Forbidden: Administrator access only.")
@@ -886,7 +881,8 @@ def render_admin_dashboard() -> None:
 
     admin_nodes = [
         {"key": "Overview", "fa_icon": "fa-solid fa-table-cells-large", "label": "Overview"},
-        {"key": "Live Analytics", "fa_icon": "fa-solid fa-tower-broadcast", "label": "Live Analytics", "live_ring": True},
+        {"key": "Explore Quizzes", "fa_icon": "fa-solid fa-magnifying-glass", "label": "Explore Quizzes", "live_ring": True},
+        {"key": "Live Analytics", "fa_icon": "fa-solid fa-tower-broadcast", "label": "Live Analytics"},
         {
             "key": "Audience",
             "fa_icon": "fa-solid fa-user-group",
@@ -968,11 +964,29 @@ def render_admin_dashboard() -> None:
     search_query = _render_quick_search_bar(
         placeholder="Search quizzes, users, or attempts...",
         target_section_attr="admin_section",
-        target_section_name="Quiz Library",
+        target_section_name="Explore Quizzes",
         key_name="a_top_search",
     )
 
-    if picked == "Overview":
+    if picked == "Explore Quizzes":
+        f1, f2, f3 = st.columns([2, 1, 1])
+        with f1:
+            q_search = st.text_input("Search quizzes", value=search_query, placeholder="Title, topic, description...", key="a_exp_q")
+        with f2:
+            q_cat = st.selectbox("Category", ["All"] + db.get_category_names(), key="a_exp_cat")
+        with f3:
+            q_diff = st.selectbox("Difficulty", ["All", "Easy", "Medium", "Hard"], key="a_exp_diff")
+        filtered = db.get_quizzes(
+            search=q_search,
+            category=q_cat,
+            difficulty=q_diff,
+            include_private=True,
+            include_unpublished=True,
+            public_catalog_only=False,
+        )
+        _render_quiz_cards(filtered, "a_exp")
+
+    elif picked == "Overview":
         c1, c2, c3, c4, c5 = st.columns(5)
         with c1:
             ui.render_metric_card("Total Users", str(stats["total_users"]), f"{stats['active_users']} active")
@@ -1371,7 +1385,6 @@ def render_admin_dashboard() -> None:
     ui.render_footer(_brand_name())
 
 
-# ==================== TOP-LEVEL ROUTING & ROLE ENFORCEMENT ====================
 pending_slug = st.session_state.get("pending_quiz_slug")
 
 if pending_slug and not st.session_state.get("active_quiz"):

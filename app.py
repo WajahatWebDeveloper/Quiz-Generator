@@ -227,7 +227,7 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
             <div class="clarvo-tag">AI QUIZ LIGHT WORKSPACE</div>
             <h1 style="margin:0 0 0.35rem 0;color:#121127;">{platform_name}</h1>
             <p style="margin:0;color:#6E6C88;">
-                Sign in or create an account to access your personalized quiz workspace, take timed AI quizzes,
+                Sign in or create an account to open your User Dashboard, take timed AI quizzes,
                 track score history, and compete on the leaderboard.
             </p>
         </div>
@@ -239,22 +239,19 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
 
     with tab_login:
         with st.form("login_form"):
-            st.markdown("<div class='clarvo-section-title'>Sign In to Your Account</div>", unsafe_allow_html=True)
+            st.markdown("<div class='clarvo-section-title'>Sign In to User Dashboard</div>", unsafe_allow_html=True)
             ident = st.text_input("Username or Email")
             pw = st.text_input("Password", type="password")
             if st.form_submit_button("Sign In", type="primary"):
                 ok, msg, logged_user = auth.authenticate_user(ident, pw)
                 if ok and logged_user:
                     auth.login_session(logged_user)
+                    st.session_state["user_section"] = "Overview"
                     if redirect_slug:
                         target_q = db.get_quiz_with_questions_by_slug(redirect_slug)
                         st.session_state["pending_quiz_slug"] = None
                         if target_q and target_q["is_published"] and target_q["visibility"] != "Private":
                             launch_quiz(target_q)
-                    if logged_user["role"] == "admin":
-                        st.session_state["admin_section"] = "Overview"
-                    else:
-                        st.session_state["user_section"] = "Overview"
                     st.rerun()
                 else:
                     st.error(msg)
@@ -274,6 +271,7 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
                 else:
                     ok, msg = auth.register_user(username, email, pw1, full_name)
                     if ok:
+                        st.session_state["user_section"] = "Overview"
                         st.success(f"{msg} You can now sign in on the Login tab.")
                     else:
                         st.error(msg)
@@ -333,7 +331,7 @@ def render_active_quiz_runner() -> None:
     for idx, q in enumerate(questions):
         with st.container(border=True):
             st.markdown(f"<div class='clarvo-section-title'>Question {idx + 1} of {len(questions)}</div>", unsafe_allow_html=True)
-            st.markdown(f"**{q['question']}**")
+            st.markdown(f"<div style='font-size:15px;font-weight:600;color:#121127;margin-bottom:10px;'>{q['question']}</div>", unsafe_allow_html=True)
             answers[idx] = st.radio(
                 f"q_{idx}",
                 options=q["options"],
@@ -342,6 +340,7 @@ def render_active_quiz_runner() -> None:
                 label_visibility="collapsed",
             )
 
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     c_sub, c_exit = st.columns([2, 1])
     with c_sub:
         submitted = st.button("Submit Quiz", type="primary", use_container_width=True)
@@ -573,7 +572,7 @@ def render_user_dashboard() -> None:
     ]
 
     with st.sidebar:
-        ui.render_clarvo_sidebar_header("Ai Quiz", f"@{user['username']} · Quiz Studio")
+        ui.render_clarvo_sidebar_header("Ai Quiz", f"@{user['username']} · User Dashboard")
         picked = ui.render_clarvo_tree_nav(
             user_nodes,
             active_key=st.session_state["user_section"],
@@ -591,11 +590,11 @@ def render_user_dashboard() -> None:
 
     display_name = user.get("full_name") or user["username"]
     ui.render_dashboard_header(
-        breadcrumb=f"Ai Quiz &rsaquo; {picked}",
+        breadcrumb=f"Ai Quiz &rsaquo; User Dashboard &rsaquo; {picked}",
         title=f"Welcome back, {display_name}" if picked == "Overview" else picked,
         subtitle=f"{total_taken} quizzes completed &bull; {total_points:,} mastery points &bull; {len(badges)} badges",
         display_name=display_name,
-        role_label="Learner",
+        role_label="User",
         avatar_url=user.get("avatar_url", ""),
         badge_count=len(badges),
     )
@@ -795,10 +794,10 @@ def render_user_dashboard() -> None:
             ]
             ui.render_activity_feed_card(title=f"{period} Top Learners", items=lb_feed, empty_text="No rankings yet.", max_items=max(1, len(lb_feed)))
 
-            df_lb = pd.DataFrame(lb)[["username", "total_points", "quizzes_completed", "average_score", "badge_count"]]
-            df_lb.index = range(1, len(df_lb) + 1)
-            df_lb.columns = ["Username", "Points", "Completed", "Avg Score %", "Badges"]
-            st.dataframe(df_lb, use_container_width=True)
+            df_lb = pd.DataFrame(lb)[["username", "total_points", "quizzes_completed", "average_score", "badge_count"]].copy()
+            df_lb.insert(0, "Rank", range(1, len(df_lb) + 1))
+            df_lb.columns = ["Rank", "Username", "Points", "Completed", "Avg Score %", "Badges"]
+            ui.render_clean_table(df_lb)
         else:
             st.info("No leaderboard entries for this period yet.")
 
@@ -822,9 +821,8 @@ def render_user_dashboard() -> None:
             st.info("Complete a quiz to generate PDF performance reports.")
         else:
             df_u_rep = pd.DataFrame(attempts)
-            st.dataframe(
-                df_u_rep[["quiz_title", "score_percentage", "passed", "correct_answers", "total_questions", "points_earned", "completed_at"]],
-                use_container_width=True,
+            ui.render_clean_table(
+                df_u_rep[["quiz_title", "score_percentage", "passed", "correct_answers", "total_questions", "points_earned", "completed_at"]]
             )
             latest = attempts[0]
             pdf_bytes = pdf_exporter.generate_attempt_report_pdf(latest, user["username"])
@@ -1054,9 +1052,8 @@ def render_admin_dashboard() -> None:
                 max_items=8,
             )
 
-            st.dataframe(
-                df_live[["id", "username", "quiz_title", "score_percentage", "passed", "points_earned", "completed_at"]].head(25),
-                use_container_width=True,
+            ui.render_clean_table(
+                df_live[["id", "username", "quiz_title", "score_percentage", "passed", "points_earned", "completed_at"]].head(25)
             )
         else:
             st.info("No live attempt activity recorded yet.")
@@ -1068,9 +1065,8 @@ def render_admin_dashboard() -> None:
             if q_aud.strip().lower() in f"{u['username']} {u['email']} {u.get('full_name', '')}".lower()
         ] or users_all
 
-        st.dataframe(
-            pd.DataFrame(filtered_users)[["id", "username", "email", "full_name", "role", "is_active", "quizzes_completed", "total_points"]],
-            use_container_width=True,
+        ui.render_clean_table(
+            pd.DataFrame(filtered_users)[["id", "username", "email", "full_name", "role", "is_active", "quizzes_completed", "total_points"]]
         )
         u_map = {f"{u['id']} — {u['username']} ({u['role']})": u for u in users_all}
         sel_key = st.selectbox("Select User", list(u_map.keys()))
@@ -1271,18 +1267,16 @@ def render_admin_dashboard() -> None:
             ui.render_metric_card("Standard Learner Plan", "Active", "Quizzes, history & leaderboard")
         with p2:
             ui.render_metric_card("Administrator Plan", "Full Access", "Groq AI, campaigns & user controls")
-        st.dataframe(
-            pd.DataFrame(users_all)[["id", "username", "role", "is_active", "quizzes_completed", "total_points"]],
-            use_container_width=True,
+        ui.render_clean_table(
+            pd.DataFrame(users_all)[["id", "username", "role", "is_active", "quizzes_completed", "total_points"]]
         )
 
     elif picked == "Quiz Attempts":
         if attempts_all:
-            st.dataframe(
+            ui.render_clean_table(
                 pd.DataFrame(attempts_all)[
                     ["id", "username", "quiz_title", "score_percentage", "passed", "correct_answers", "total_questions", "points_earned", "time_taken_seconds", "completed_at"]
-                ],
-                use_container_width=True,
+                ]
             )
         else:
             st.info("No attempts recorded yet.")

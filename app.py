@@ -255,7 +255,6 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
                     st.rerun()
                 else:
                     st.error(msg)
-        st.caption("Admin Login: `admin` / `Admin@123`")
 
     with tab_reg:
         with st.form("register_form"):
@@ -329,16 +328,24 @@ def render_active_quiz_runner() -> None:
     nonce = st.session_state.get("quiz_nonce") or "run"
 
     for idx, q in enumerate(questions):
-        with st.container(border=True):
-            st.markdown(f"<div class='clarvo-section-title'>Question {idx + 1} of {len(questions)}</div>", unsafe_allow_html=True)
-            st.markdown(f"<div style='font-size:15px;font-weight:600;color:#121127;margin-bottom:10px;'>{q['question']}</div>", unsafe_allow_html=True)
-            answers[idx] = st.radio(
-                f"q_{idx}",
-                options=q["options"],
-                index=None,
-                key=f"ans_{nonce}_{idx}",
-                label_visibility="collapsed",
-            )
+        radio_key = f"ans_{nonce}_{idx}"
+        current_sel = st.session_state.get(radio_key)
+
+        ui.render_question_option_card(
+            q_number=idx + 1,
+            total_questions=len(questions),
+            question_text=q["question"],
+            options=q["options"],
+            selected_value=current_sel,
+        )
+
+        answers[idx] = st.radio(
+            f"Select answer for Question {idx + 1}",
+            options=q["options"],
+            index=None,
+            key=radio_key,
+            label_visibility="collapsed",
+        )
 
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     c_sub, c_exit = st.columns([2, 1])
@@ -441,7 +448,7 @@ def render_active_quiz_runner() -> None:
             {
                 "icon": "fa-solid fa-circle-check" if item["is_correct"] else "fa-solid fa-circle-xmark",
                 "actor": f"Q{idx}. {item['question']}",
-                "action": f"Your answer: {item['selected_answer']} (Correct: {item['correct_answer']})",
+                "action": f"— Your answer: {item['selected_answer']} (Correct: {item['correct_answer']})",
                 "subtext": item.get("explanation") or ("Correct answer" if item["is_correct"] else "Incorrect answer"),
             }
             for idx, item in enumerate(res["snapshot"], 1)

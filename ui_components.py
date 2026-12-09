@@ -128,7 +128,7 @@ def inject_clarvo_light_theme() -> None:
     }
 
     /* Unified Light Card Containers */
-    [data-testid="stForm"], [data-testid="stExpander"], [data-testid="stExpander"] > div, [data-testid="stVerticalBlockBorderWrapper"] {
+    [data-testid="stForm"], [data-testid="stExpander"], [data-testid="stExpander"] > div, [data-testid="stExpanderDetails"], [data-testid="stVerticalBlockBorderWrapper"] {
         background-color: #FFFFFF !important;
         color: #121127 !important;
         border: 1px solid #E6E4F2 !important;
@@ -136,8 +136,15 @@ def inject_clarvo_light_theme() -> None:
         box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04) !important;
     }
     [data-testid="stExpander"] summary {
-        padding: 0.75rem 1rem !important;
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        padding: 0.78rem 1.05rem !important;
         font-weight: 600 !important;
+        border-radius: 18px !important;
+    }
+    [data-testid="stExpander"] summary svg {
+        fill: #121127 !important;
         color: #121127 !important;
     }
 
@@ -193,26 +200,44 @@ def inject_clarvo_light_theme() -> None:
     [data-baseweb="popover"],
     [data-baseweb="popover"] > div,
     [data-baseweb="menu"],
+    [data-baseweb="menu"] > div,
     ul[data-testid="stSelectboxVirtualDropdown"],
-    ul[role="listbox"] {
+    ul[role="listbox"],
+    div[role="listbox"] {
         background-color: #FFFFFF !important;
         color: #121127 !important;
         -webkit-text-fill-color: #121127 !important;
         border: 1px solid #E6E4F2 !important;
         border-radius: 14px !important;
-        box-shadow: 0 12px 28px rgba(18, 17, 39, 0.08) !important;
+        box-shadow: 0 12px 28px rgba(18, 17, 39, 0.10) !important;
     }
     li[role="option"],
+    div[role="option"],
     [data-baseweb="menu"] li,
+    [data-baseweb="menu"] ul li,
     ul[role="listbox"] li {
         background-color: #FFFFFF !important;
         color: #121127 !important;
         -webkit-text-fill-color: #121127 !important;
     }
+    li[role="option"] *,
+    div[role="option"] *,
+    [data-baseweb="menu"] li * {
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
     li[role="option"]:hover,
     li[role="option"][aria-selected="true"],
+    div[role="option"]:hover,
+    div[role="option"][aria-selected="true"],
     [data-baseweb="menu"] li:hover {
         background-color: #EFECFB !important;
+        color: #5445D6 !important;
+        -webkit-text-fill-color: #5445D6 !important;
+    }
+    li[role="option"]:hover *,
+    li[role="option"][aria-selected="true"] *,
+    [data-baseweb="menu"] li:hover * {
         color: #5445D6 !important;
         -webkit-text-fill-color: #5445D6 !important;
     }
@@ -222,14 +247,65 @@ def inject_clarvo_light_theme() -> None:
         border-color: #E6E4F2 !important;
     }
 
-    /* DataFrames & Charts */
-    [data-testid="stDataFrame"], [data-testid="stDataFrame"] > div, [data-testid="stDataFrame"] iframe {
+    /* DataFrames, Glide DataGrid & Tables (Light Mode Forced) */
+    [data-testid="stDataFrame"],
+    [data-testid="stDataFrame"] > div,
+    [data-testid="stDataFrame"] > div > div,
+    [data-testid="stDataFrame"] iframe,
+    [data-testid="stTable"],
+    [data-testid="stTable"] table {
         background-color: #FFFFFF !important;
         color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
         border: 1px solid #E6E4F2 !important;
         border-radius: 18px !important;
         box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04) !important;
+        --gdg-bg-cell: #FFFFFF !important;
+        --gdg-bg-cell-medium: #FAF9FE !important;
+        --gdg-bg-header: #F8F7FC !important;
+        --gdg-bg-header-has-focus: #EFECFB !important;
+        --gdg-bg-header-hovered: #F1EFF9 !important;
+        --gdg-text-dark: #121127 !important;
+        --gdg-text-medium: #4B4963 !important;
+        --gdg-text-light: #6E6C88 !important;
+        --gdg-text-header: #4B4963 !important;
+        --gdg-border-color: #ECEAF6 !important;
+        --gdg-horizontal-border-color: #ECEAF6 !important;
+        --gdg-accent-light: #EFECFB !important;
+        --gdg-accent-bg: #EFECFB !important;
+        --gdg-accent-fg: #5445D6 !important;
     }
+    [data-testid="stDataFrame"] canvas,
+    [data-testid="stDataFrame"] [role="grid"],
+    [data-testid="stDataFrame"] [role="columnheader"],
+    [data-testid="stDataFrame"] [role="gridcell"] {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
+    [data-testid="stDataFrame"] [role="columnheader"] {
+        background-color: #F8F7FC !important;
+        color: #4B4963 !important;
+        -webkit-text-fill-color: #4B4963 !important;
+        font-weight: 700 !important;
+        border-bottom: 1px solid #E6E4F2 !important;
+    }
+    [data-testid="stDataFrame"] [role="gridcell"] {
+        border-bottom: 1px solid #F1EFF9 !important;
+    }
+    [data-testid="stTable"] thead th {
+        background-color: #F8F7FC !important;
+        color: #4B4963 !important;
+        -webkit-text-fill-color: #4B4963 !important;
+        border-bottom: 1px solid #E6E4F2 !important;
+    }
+    [data-testid="stTable"] tbody td {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        border-bottom: 1px solid #F1EFF9 !important;
+    }
+
     [data-testid="stVegaLiteChart"], [data-testid="stVegaLiteChart"] > div, [data-testid="stVegaLiteChart"] canvas {
         background-color: #FFFFFF !important;
         color: #121127 !important;
@@ -244,13 +320,30 @@ def inject_clarvo_light_theme() -> None:
     [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] a {
         color: #121127 !important;
     }
+
+    /* Radio Groups & Quiz Option Cards */
     [data-testid="stRadio"] > div[role="radiogroup"] {
         background: #FFFFFF !important;
         border: 1px solid #E6E4F2 !important;
         border-radius: 16px !important;
         padding: 10px 14px !important;
-        gap: 10px !important;
+        gap: 8px !important;
+        width: 100% !important;
     }
+    [data-testid="stRadio"] > div[role="radiogroup"] > label {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 10px 14px !important;
+        border-radius: 12px !important;
+        border: 1px solid #ECEAF6 !important;
+        background-color: #FAF9FE !important;
+        transition: background-color 0.14s ease, border-color 0.14s ease !important;
+    }
+    [data-testid="stRadio"] > div[role="radiogroup"] > label:hover {
+        background-color: #F3F0FC !important;
+        border-color: #D2CCF5 !important;
+    }
+
     hr {
         border: none !important;
         border-top: 1px solid #ECEAF6 !important;
@@ -581,6 +674,40 @@ def inject_clarvo_light_theme() -> None:
     """
     st.markdown(_compact_html(raw_css), unsafe_allow_html=True)
 
+    components.html(
+        """<script>(function(){const doc=window.parent.document;const styleId="clarvo-light-grid-patch";if(!doc.getElementById(styleId)){const s=doc.createElement("style");s.id=styleId;s.textContent='[data-testid="stDataFrame"],[data-testid="stDataFrame"]>div,[data-testid="stDataFrame"] iframe{background-color:#FFFFFF!important;color:#121127!important;border-color:#E6E4F2!important;}[data-baseweb="popover"],[data-baseweb="popover"]>div,[data-baseweb="menu"],ul[role="listbox"],li[role="option"]{background-color:#FFFFFF!important;color:#121127!important;-webkit-text-fill-color:#121127!important;}li[role="option"]:hover,li[role="option"][aria-selected="true"]{background-color:#EFECFB!important;color:#5445D6!important;-webkit-text-fill-color:#5445D6!important;}';doc.head.appendChild(s);}})();</script>""",
+        height=0,
+    )
+
+
+def render_clean_table(df: "pd.DataFrame") -> None:
+    """Renders a crisp light-themed HTML data table guaranteed free of dark canvas/grid glitches."""
+    if df is None or df.empty:
+        st.info("No rows to display.")
+        return
+
+    headers_html = "".join(
+        f"<th style='padding:11px 14px;text-align:left;font-size:12px;font-weight:700;color:#4B4963;background:#F8F7FC;border-bottom:1px solid #E6E4F2;white-space:nowrap;'>{col}</th>"
+        for col in df.columns
+    )
+
+    body_rows = []
+    for _, row in df.iterrows():
+        cells = "".join(
+            f"<td style='padding:11px 14px;font-size:13px;color:#121127;background:#FFFFFF;border-bottom:1px solid #F1EFF9;white-space:nowrap;'>{val}</td>"
+            for val in row
+        )
+        body_rows.append(f"<tr>{cells}</tr>")
+
+    table_html = (
+        "<div style='background:#FFFFFF;border:1px solid #E6E4F2;border-radius:18px;overflow-x:auto;box-shadow:0 8px 24px rgba(18,17,39,0.04);margin-bottom:12px;'>"
+        "<table style='width:100%;border-collapse:collapse;font-family:Inter,-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,sans-serif;'>"
+        f"<thead><tr>{headers_html}</tr></thead>"
+        f"<tbody>{''.join(body_rows)}</tbody>"
+        "</table></div>"
+    )
+    st.markdown(_compact_html(table_html), unsafe_allow_html=True)
+
 
 def build_avatar_data_uri(name: str, avatar_url: str = "") -> str:
     clean_url = (avatar_url or "").strip()
@@ -732,10 +859,6 @@ def render_activity_feed_card(
     height_px: int | None = None,
     default_icon: str = "",
 ) -> None:
-    """
-    Unified Activity-Feed Card used across the entire app.
-    Safely handles any number of items and optional height/icon overrides.
-    """
     palette = [
         ("#F3E5BE", "#7A5812"),
         ("#E5E7EB", "#4B5563"),

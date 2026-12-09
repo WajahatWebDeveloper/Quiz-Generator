@@ -182,13 +182,17 @@ def render_shared_quiz_gate(slug: str) -> None:
         return
 
     with st.container(border=True):
-        st.markdown(f"### {quiz['title']}")
+        st.markdown(f"<div class='clarvo-section-title'>{quiz['title']}</div>", unsafe_allow_html=True)
         st.write(quiz["description"] or "Complete this quiz to test your knowledge.")
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Category", quiz["category"])
-        c2.metric("Difficulty", quiz["difficulty"])
-        c3.metric("Questions", len(quiz["questions"]))
-        c4.metric("Time Limit", f"{max(1, quiz['time_limit_seconds'] // 60)} min")
+        with c1:
+            ui.render_metric_card("Category", quiz["category"])
+        with c2:
+            ui.render_metric_card("Difficulty", quiz["difficulty"])
+        with c3:
+            ui.render_metric_card("Questions", str(len(quiz["questions"])))
+        with c4:
+            ui.render_metric_card("Time Limit", f"{max(1, quiz['time_limit_seconds'] // 60)} min")
 
     if not user:
         st.warning("Please **Sign In** or **Register** to start this quiz and save your attempt to your account.")
@@ -215,7 +219,7 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
             <div class="clarvo-breadcrumb">Ai Quiz &rsaquo; Authentication</div>
             <div class="clarvo-tag">AI QUIZ LIGHT WORKSPACE</div>
             <h1 style="margin:0 0 0.35rem 0;color:#121127;">{platform_name}</h1>
-            <p style="margin:0;color:#64627E;">
+            <p style="margin:0;color:#6E6C88;">
                 Sign in or create an account to access your personalized quiz workspace, take timed AI quizzes,
                 track score history, and compete on the leaderboard.
             </p>
@@ -224,10 +228,11 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
         unsafe_allow_html=True,
     )
 
-    tab_login, tab_reg, tab_forgot = st.tabs(["🔐 Login", "✨ Register", "🔑 Forgot Password"])
+    tab_login, tab_reg, tab_forgot = st.tabs(["Login", "Register", "Forgot Password"])
 
     with tab_login:
         with st.form("login_form"):
+            st.markdown("<div class='clarvo-section-title'>Sign In to Your Account</div>", unsafe_allow_html=True)
             ident = st.text_input("Username or Email")
             pw = st.text_input("Password", type="password")
             if st.form_submit_button("Sign In", type="primary"):
@@ -250,6 +255,7 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
 
     with tab_reg:
         with st.form("register_form"):
+            st.markdown("<div class='clarvo-section-title'>Create New Account</div>", unsafe_allow_html=True)
             full_name = st.text_input("Full Name")
             username = st.text_input("Username (3–24 chars: letters, numbers, underscores)")
             email = st.text_input("Email Address")
@@ -266,8 +272,8 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
                         st.error(msg)
 
     with tab_forgot:
-        st.markdown("#### 1. Request Recovery Token")
         with st.form("reset_req_form"):
+            st.markdown("<div class='clarvo-section-title'>1. Request Recovery Token</div>", unsafe_allow_html=True)
             remail = st.text_input("Account Email")
             if st.form_submit_button("Generate Recovery Token"):
                 ok, res = auth.initiate_password_reset(remail)
@@ -276,8 +282,8 @@ def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
                 else:
                     st.error(res)
 
-        st.markdown("#### 2. Set New Password")
         with st.form("reset_do_form"):
+            st.markdown("<div class='clarvo-section-title'>2. Set New Password</div>", unsafe_allow_html=True)
             cemail = st.text_input("Email", key="rst_email")
             rtoken = st.text_input("Recovery Token", key="rst_tok")
             npw = st.text_input("New Password", type="password", key="rst_pw")
@@ -298,7 +304,7 @@ def render_active_quiz_runner() -> None:
             <div class="clarvo-breadcrumb">Ai Quiz &rsaquo; Active Quiz</div>
             <div class="clarvo-tag">{quiz['category']} &bull; {quiz['difficulty']}</div>
             <h2 style="margin:0 0 0.3rem 0;color:#121127;">{quiz['title']}</h2>
-            <p style="margin:0;color:#64627E;">{quiz.get('description', '')}</p>
+            <p style="margin:0;color:#6E6C88;">{quiz.get('description', '')}</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -319,7 +325,8 @@ def render_active_quiz_runner() -> None:
 
     for idx, q in enumerate(questions):
         with st.container(border=True):
-            st.markdown(f"**Q{idx + 1}. {q['question']}**")
+            st.markdown(f"<div class='clarvo-section-title'>Question {idx + 1} of {len(questions)}</div>", unsafe_allow_html=True)
+            st.markdown(f"**{q['question']}**")
             answers[idx] = st.radio(
                 f"q_{idx}",
                 options=q["options"],
@@ -330,9 +337,9 @@ def render_active_quiz_runner() -> None:
 
     c_sub, c_exit = st.columns([2, 1])
     with c_sub:
-        submitted = st.button("✅ Submit Quiz", type="primary", use_container_width=True)
+        submitted = st.button("Submit Quiz", type="primary", use_container_width=True)
     with c_exit:
-        if st.button("← Exit Quiz", use_container_width=True):
+        if st.button("Exit Quiz", use_container_width=True):
             st.session_state["active_quiz"] = None
             st.session_state["last_result"] = None
             st.query_params.clear()
@@ -380,16 +387,15 @@ def render_active_quiz_runner() -> None:
     res = st.session_state.get("last_result")
     if res:
         st.divider()
-        st.subheader("Quiz Results")
         if res["timed_out"]:
             st.warning("Time limit reached — quiz was automatically submitted.")
         if res["passed"]:
-            st.success(f"🎉 PASSED ({res['score_percentage']:.1f}% vs {res['passing_percentage']:.1f}% passing threshold)")
+            st.success(f"PASSED ({res['score_percentage']:.1f}% vs {res['passing_percentage']:.1f}% passing threshold)")
         else:
             st.error(f"Score: {res['score_percentage']:.1f}% — Passing score required: {res['passing_percentage']:.1f}%")
 
         for b in res.get("unlocked_badges", []):
-            st.toast(f"🏅 Badge Unlocked: {b}", icon="🏅")
+            st.toast(f"Badge Unlocked: {b}", icon="🏅")
 
         m1, m2, m3, m4 = st.columns(4)
         mins, secs = divmod(res["time_taken_seconds"], 60)
@@ -418,21 +424,28 @@ def render_active_quiz_runner() -> None:
             username=user["username"] if user else "Learner",
         )
         st.download_button(
-            "📥 Download Attempt Report PDF",
+            "Download Attempt Report PDF",
             data=pdf_bytes,
             file_name=f"{res['quiz_title'].lower().replace(' ', '_')}_report.pdf",
             mime="application/pdf",
             type="primary",
         )
 
-        st.subheader("Question-by-Question Review")
-        for idx, item in enumerate(res["snapshot"], 1):
-            if item["is_correct"]:
-                st.success(f"**Q{idx}. {item['question']}** — Your Answer: `{item['selected_answer']}` ✅\n\n_{item['explanation']}_")
-            else:
-                st.error(
-                    f"**Q{idx}. {item['question']}** — Your Answer: `{item['selected_answer']}` ❌ | Correct: `{item['correct_answer']}`\n\n_{item['explanation']}_"
-                )
+        review_feed = [
+            {
+                "icon": "fa-solid fa-circle-check" if item["is_correct"] else "fa-solid fa-circle-xmark",
+                "actor": f"Q{idx}. {item['question']}",
+                "action": f"Your answer: {item['selected_answer']} (Correct: {item['correct_answer']})",
+                "subtext": item.get("explanation") or ("Correct answer" if item["is_correct"] else "Incorrect answer"),
+            }
+            for idx, item in enumerate(res["snapshot"], 1)
+        ]
+        ui.render_activity_feed_card(
+            "Question-by-Question Review",
+            review_feed,
+            "No questions reviewed.",
+            max_items=len(review_feed) or 5,
+        )
 
 
 def _render_quiz_cards(quizzes: list[dict], key_ns: str) -> None:
@@ -447,20 +460,24 @@ def _render_quiz_cards(quizzes: list[dict], key_ns: str) -> None:
             st.markdown(
                 f"""
                 <div class="clarvo-card">
-                    <div class="clarvo-tag">{qz['category']} &bull; {qz['visibility']}</div>
-                    <h4 style="margin:0.2rem 0;color:#121127;">{qz['title']}</h4>
-                    <p style="font-size:0.88rem;color:#64627E;margin:0 0 0.65rem 0;">{qz.get('description') or 'Timed interactive quiz.'}</p>
-                    {ui.difficulty_badge(qz['difficulty'])}
-                    <span style="font-size:0.8rem;color:#4B4963;margin-left:8px;">
-                        ❓ {qz['question_count']} Qs &bull; ⏱️ {mins}m &bull; 🎯 Pass {qz['passing_percentage']:.0f}%
-                    </span>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                        <span class="clarvo-tag" style="margin:0;">{qz['category']} &bull; {qz['visibility']}</span>
+                        {ui.difficulty_badge(qz['difficulty'])}
+                    </div>
+                    <div style="font-size:16px;font-weight:700;color:#121127;margin:4px 0 4px 0;">{qz['title']}</div>
+                    <div style="font-size:13px;color:#6E6C88;margin:0 0 12px 0;line-height:1.4;">{qz.get('description') or 'Timed interactive quiz.'}</div>
+                    <div style="border-top:1px solid #F1EFF9;padding-top:10px;font-size:12px;color:#8E8CA6;display:flex;gap:14px;">
+                        <span><i class="fa-regular fa-circle-question"></i> {qz['question_count']} Questions</span>
+                        <span><i class="fa-regular fa-clock"></i> {mins} min</span>
+                        <span><i class="fa-solid fa-bullseye"></i> Pass {qz['passing_percentage']:.0f}%</span>
+                    </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
             c1, c2 = st.columns(2)
             with c1:
-                if st.button("▶ Start Quiz", key=f"{key_ns}_start_{qz['id']}", type="primary", use_container_width=True):
+                if st.button("Start Quiz", key=f"{key_ns}_start_{qz['id']}", type="primary", use_container_width=True):
                     full = db.get_quiz_with_questions_by_id(qz["id"])
                     if full and full["questions"]:
                         launch_quiz(full)
@@ -473,14 +490,14 @@ def _render_quiz_cards(quizzes: list[dict], key_ns: str) -> None:
                         full["title"], full["category"], full["difficulty"], full["questions"], include_answers=True
                     )
                     st.download_button(
-                        "📄 Quiz PDF",
+                        "Download PDF",
                         data=pdf_data,
                         file_name=f"{full['share_slug']}_quiz.pdf",
                         mime="application/pdf",
                         key=f"{key_ns}_pdf_{qz['id']}",
                         use_container_width=True,
                     )
-            with st.expander("🔗 Shareable Quiz Link"):
+            with st.expander("Shareable Quiz Link"):
                 st.code(share_url, language="text")
 
 
@@ -596,24 +613,37 @@ def render_user_dashboard() -> None:
 
         ch1, ch2 = st.columns(2)
         with ch1:
-            with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>📈 Score Performance</div>", unsafe_allow_html=True)
-                if attempts:
-                    df_perf = pd.DataFrame(reversed(attempts))
-                    df_perf["Attempt #"] = range(1, len(df_perf) + 1)
-                    st.line_chart(df_perf.set_index("Attempt #")["score_percentage"], height=210, color="#5B3FD9")
-                else:
-                    st.info("Complete a quiz to view your score chart.")
+            perf_pts = [
+                {"label": f"#{i}", "value": round(float(a["score_percentage"]), 1)}
+                for i, a in enumerate(reversed(attempts[-10:]), 1)
+            ]
+            ui.render_performance_area_card(
+                points=perf_pts,
+                title="Score Performance",
+                subtitle="Score trend across recent attempts",
+                pill_label="Trend",
+                unit_suffix="%",
+            )
 
         with ch2:
-            with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>📅 Daily Points Earned</div>", unsafe_allow_html=True)
-                if attempts:
-                    df_wk = pd.DataFrame(attempts)
-                    df_wk["Date"] = df_wk["completed_at"].str[:10]
-                    st.bar_chart(df_wk.groupby("Date")["points_earned"].sum(), height=210, color="#5B3FD9")
-                else:
-                    st.info("Your daily points chart will appear here after your first quiz.")
+            if attempts:
+                df_wk = pd.DataFrame(attempts)
+                df_wk["Date"] = df_wk["completed_at"].str[:10]
+                daily_pts = df_wk.groupby("Date")["points_earned"].sum().tail(6)
+                groups_u = [{"label": str(k)[5:], "points": int(v)} for k, v in daily_pts.items()]
+            else:
+                groups_u = [
+                    {"label": "Day 1", "points": 0},
+                    {"label": "Day 2", "points": 0},
+                    {"label": "Day 3", "points": 0},
+                ]
+            ui.render_registration_growth_card(
+                groups=groups_u,
+                series_meta=[{"key": "points", "label": "Points Earned", "color": "#5445D6"}],
+                title="Daily Points Earned",
+                subtitle="Mastery points collected by date",
+                pill_label="Points",
+            )
 
         a1, a2 = st.columns(2)
         with a1:
@@ -640,22 +670,24 @@ def render_user_dashboard() -> None:
             ]
             ui.render_activity_feed_card("Recent Achievements", u_badge_items, "Complete quizzes to unlock badges.")
 
-        st.subheader("💡 Recommended Quizzes")
+        st.markdown("<div class='clarvo-section-title' style='margin-top:0.5rem;'>Recommended Quizzes</div>", unsafe_allow_html=True)
         _render_quiz_cards(public_quizzes[:4], "u_rec")
 
     elif picked == "Explore Quizzes":
-        f1, f2, f3 = st.columns([2, 1, 1])
-        with f1:
-            q_search = st.text_input("Search quizzes", value=search_query, placeholder="Title, topic, description...")
-        with f2:
-            q_cat = st.selectbox("Category", ["All"] + db.get_category_names())
-        with f3:
-            q_diff = st.selectbox("Difficulty", ["All", "Easy", "Medium", "Hard"])
+        with st.container(border=True):
+            f1, f2, f3 = st.columns([2, 1, 1])
+            with f1:
+                q_search = st.text_input("Search quizzes", value=search_query, placeholder="Title, topic, description...")
+            with f2:
+                q_cat = st.selectbox("Category", ["All"] + db.get_category_names())
+            with f3:
+                q_diff = st.selectbox("Difficulty", ["All", "Easy", "Medium", "Hard"])
         filtered = db.get_quizzes(search=q_search, category=q_cat, difficulty=q_diff, include_private=False, public_catalog_only=True)
         _render_quiz_cards(filtered, "u_exp")
 
     elif picked == "My Quizzes":
         with st.form("user_gen_quiz_form"):
+            st.markdown("<div class='clarvo-section-title'>Generate AI Quiz</div>", unsafe_allow_html=True)
             topic = st.text_input("Topic", placeholder="e.g., Data Structures, World History, SQL")
             c1, c2, c3, c4 = st.columns(4)
             with c1:
@@ -691,7 +723,7 @@ def render_user_dashboard() -> None:
                         except Exception as exc:
                             st.error(str(exc))
 
-        st.subheader("Quizzes Created by You")
+        st.markdown("<div class='clarvo-section-title' style='margin-top:0.5rem;'>Quizzes Created by You</div>", unsafe_allow_html=True)
         mine = db.get_quizzes(creator_id=user["id"], include_private=True, include_unpublished=True, public_catalog_only=False)
         _render_quiz_cards(mine, "u_mine")
 
@@ -699,13 +731,14 @@ def render_user_dashboard() -> None:
         if not attempts:
             st.info("No quiz attempts recorded yet.")
         else:
-            h1, h2, h3 = st.columns([2, 1, 1])
-            with h1:
-                h_q = st.text_input("Search attempt by quiz title", value=search_query)
-            with h2:
-                h_min = st.slider("Min Score %", 0, 100, 0)
-            with h3:
-                h_sort = st.selectbox("Sort", ["Newest", "Highest Score", "Fastest"])
+            with st.container(border=True):
+                h1, h2, h3 = st.columns([2, 1, 1])
+                with h1:
+                    h_q = st.text_input("Search attempt by quiz title", value=search_query)
+                with h2:
+                    h_min = st.slider("Min Score %", 0, 100, 0)
+                with h3:
+                    h_sort = st.selectbox("Sort", ["Newest", "Highest Score", "Fastest"])
 
             rows = [a for a in attempts if h_q.strip().lower() in a["quiz_title"].lower() and a["score_percentage"] >= h_min]
             if h_sort == "Highest Score":
@@ -713,16 +746,27 @@ def render_user_dashboard() -> None:
             elif h_sort == "Fastest":
                 rows.sort(key=lambda x: x["time_taken_seconds"])
 
+            history_feed = [
+                {
+                    "icon": "fa-solid fa-circle-check" if att.get("passed") else "fa-solid fa-circle-xmark",
+                    "actor": att["quiz_title"],
+                    "action": f"scored {att['score_percentage']:.1f}% ({att['correct_answers']}/{att['total_questions']} correct, +{att['points_earned']} pts)",
+                    "timestamp": att["completed_at"],
+                }
+                for att in rows[:10]
+            ]
+            ui.render_activity_feed_card("Attempt Summary", history_feed, "No matching attempts.", max_items=10)
+
             for att in rows:
                 mins, secs = divmod(att["time_taken_seconds"], 60)
                 verdict = "Passed" if att.get("passed") else "Failed"
                 with st.expander(
-                    f"{att['quiz_title']} — {att['score_percentage']:.1f}% ({verdict}) | {att['correct_answers']}/{att['total_questions']} | {mins}m {secs}s | {att['completed_at'][:16].replace('T', ' ')}"
+                    f"{att['quiz_title']} — {att['score_percentage']:.1f}% ({verdict}) | {att['correct_answers']}/{att['total_questions']} | {mins}m {secs}s"
                 ):
                     st.write(f"**Points Earned:** +{att['points_earned']} | **Timed Out:** {'Yes' if att['timed_out'] else 'No'}")
                     pdf_bytes = pdf_exporter.generate_attempt_report_pdf(att, user["username"])
                     st.download_button(
-                        "📥 Download Report PDF",
+                        "Download Report PDF",
                         data=pdf_bytes,
                         file_name=f"history_{att['id']}.pdf",
                         mime="application/pdf",
@@ -736,6 +780,16 @@ def render_user_dashboard() -> None:
         period = st.radio("Period", ["All-Time", "Monthly", "Weekly"], horizontal=True)
         lb = db.get_leaderboard(period=period)
         if lb:
+            lb_feed = [
+                {
+                    "actor": row["username"],
+                    "action": f"ranked #{idx} with {row['total_points']:,} pts ({row['average_score']:.1f}% avg)",
+                    "subtext": f"{row['quizzes_completed']} quizzes completed · {row['badge_count']} badges",
+                }
+                for idx, row in enumerate(lb[:10], 1)
+            ]
+            ui.render_activity_feed_card(f"{period} Top Learners", lb_feed, "No rankings yet.", max_items=10)
+
             df_lb = pd.DataFrame(lb)[["username", "total_points", "quizzes_completed", "average_score", "badge_count"]]
             df_lb.index = range(1, len(df_lb) + 1)
             df_lb.columns = ["Username", "Points", "Completed", "Avg Score %", "Badges"]
@@ -747,11 +801,16 @@ def render_user_dashboard() -> None:
         if not badges:
             st.info("No badges earned yet. Complete quizzes and pass challenges to unlock badges.")
         else:
-            for b in badges:
-                st.markdown(
-                    f"<div class='clarvo-card'><h4>🏅 {b['badge_title']}</h4><p>{b['badge_description']}</p><small>Awarded: {b['awarded_at'][:10]}</small></div>",
-                    unsafe_allow_html=True,
-                )
+            all_badges_feed = [
+                {
+                    "icon": "fa-solid fa-award",
+                    "actor": b["badge_title"],
+                    "action": f"— {b['badge_description']}",
+                    "timestamp": b["awarded_at"],
+                }
+                for b in badges
+            ]
+            ui.render_activity_feed_card("Unlocked Achievements", all_badges_feed, "No badges yet.", max_items=len(all_badges_feed))
 
     elif picked == "Reports":
         if not attempts:
@@ -765,7 +824,7 @@ def render_user_dashboard() -> None:
             latest = attempts[0]
             pdf_bytes = pdf_exporter.generate_attempt_report_pdf(latest, user["username"])
             st.download_button(
-                "📥 Download Latest Attempt Report PDF",
+                "Download Latest Attempt Report PDF",
                 data=pdf_bytes,
                 file_name=f"latest_report_{user['username']}.pdf",
                 mime="application/pdf",
@@ -774,6 +833,7 @@ def render_user_dashboard() -> None:
 
     elif picked == "My Profile":
         with st.form("user_profile_form"):
+            st.markdown("<div class='clarvo-section-title'>Edit Profile Details</div>", unsafe_allow_html=True)
             fname = st.text_input("Full Name", value=user.get("full_name", ""))
             email = st.text_input("Email", value=user.get("email", ""))
             avatar = st.text_input("Profile Picture URL", value=user.get("avatar_url", ""))
@@ -787,7 +847,18 @@ def render_user_dashboard() -> None:
                     st.error(msg)
 
     elif picked == "Settings":
-        st.info("Ai Quiz Light workspace is active with frosted-glass light cards and royal violet accents.")
+        ui.render_activity_feed_card(
+            "Workspace Configuration",
+            [
+                {
+                    "icon": "fa-solid fa-palette",
+                    "actor": "Ai Quiz Light Workspace",
+                    "action": "is active with soft off-white canvas and unified cards",
+                    "subtext": "Theme · Active",
+                }
+            ],
+            max_items=1,
+        )
 
     ui.render_footer(db.get_setting("platform_name", "Ai Quiz"))
 
@@ -937,7 +1008,6 @@ def render_admin_dashboard() -> None:
                 "Recently Completed Quizzes",
                 _build_completed_quizzes_feed(attempts_all),
                 "No completed quizzes yet.",
-                default_icon="fa-solid fa-circle-check",
             )
 
         with r3:
@@ -945,7 +1015,6 @@ def render_admin_dashboard() -> None:
                 "Recently Created Quizzes",
                 _build_created_quizzes_feed(quizzes_all),
                 "No quizzes created yet.",
-                default_icon="fa-solid fa-wand-magic-sparkles",
             )
 
     elif picked == "Live Analytics":
@@ -954,29 +1023,47 @@ def render_admin_dashboard() -> None:
             df_live["Date"] = df_live["completed_at"].str[:10]
             l1, l2 = st.columns(2)
             with l1:
-                with st.container(border=True):
-                    st.markdown("<div class='clarvo-section-title'>⚡ Daily Quiz Participation</div>", unsafe_allow_html=True)
-                    st.bar_chart(df_live.groupby("Date")["id"].count(), height=220, color="#5B3FD9")
-            with l2:
-                with st.container(border=True):
-                    st.markdown("<div class='clarvo-section-title'>🎯 Pass Rate by Quiz</div>", unsafe_allow_html=True)
-                    st.bar_chart(df_live.groupby("quiz_title")["passed"].mean() * 100, height=220, color="#5B3FD9")
-
-            with st.container(border=True):
-                st.markdown("<div class='clarvo-section-title'>📋 Recent Attempt Stream</div>", unsafe_allow_html=True)
-                st.dataframe(
-                    df_live[["id", "username", "quiz_title", "score_percentage", "passed", "points_earned", "completed_at"]].head(25),
-                    use_container_width=True,
+                daily_cnt = df_live.groupby("Date")["id"].count().tail(6)
+                groups_live = [{"label": str(k)[5:], "runs": int(v)} for k, v in daily_cnt.items()]
+                ui.render_registration_growth_card(
+                    groups=groups_live,
+                    series_meta=[{"key": "runs", "label": "Quiz Runs", "color": "#5445D6"}],
+                    title="Daily Quiz Participation",
+                    subtitle="Completed quiz runs per day",
+                    pill_label="Live",
                 )
+            with l2:
+                pass_by_q = (df_live.groupby("quiz_title")["passed"].mean() * 100).round(1)
+                pass_pts = [{"label": str(k), "value": float(v)} for k, v in pass_by_q.items()]
+                ui.render_performance_area_card(
+                    points=pass_pts,
+                    title="Pass Rate by Quiz",
+                    subtitle="Percentage of learners passing each quiz",
+                    pill_label="Pass Rate",
+                )
+
+            ui.render_activity_feed_card(
+                "Live Attempt Stream",
+                _build_completed_quizzes_feed(attempts_all),
+                "No attempts yet.",
+                max_items=8,
+            )
+
+            st.dataframe(
+                df_live[["id", "username", "quiz_title", "score_percentage", "passed", "points_earned", "completed_at"]].head(25),
+                use_container_width=True,
+            )
         else:
             st.info("No live attempt activity recorded yet.")
 
     elif picked in ("Audience", "Manage Users"):
-        q_aud = st.text_input("Filter users by username, email, or name", value=search_query)
+        with st.container(border=True):
+            q_aud = st.text_input("Filter users by username, email, or name", value=search_query)
         filtered_users = [
             u for u in users_all
             if q_aud.strip().lower() in f"{u['username']} {u['email']} {u.get('full_name', '')}".lower()
         ] or users_all
+
         st.dataframe(
             pd.DataFrame(filtered_users)[["id", "username", "email", "full_name", "role", "is_active", "quizzes_completed", "total_points"]],
             use_container_width=True,
@@ -986,6 +1073,7 @@ def render_admin_dashboard() -> None:
         target = u_map[sel_key]
 
         with st.form("admin_user_form"):
+            st.markdown("<div class='clarvo-section-title'>Manage Selected User</div>", unsafe_allow_html=True)
             fname = st.text_input("Full Name", value=target["full_name"])
             role = st.selectbox("Role", ["user", "admin"], index=0 if target["role"] == "user" else 1)
             active = st.checkbox("Active", value=bool(target["is_active"]))
@@ -1009,7 +1097,8 @@ def render_admin_dashboard() -> None:
             st.info("No quizzes exist yet.")
             return
 
-        lib_filter = st.text_input("Filter library by title or category", value=search_query)
+        with st.container(border=True):
+            lib_filter = st.text_input("Filter library by title or category", value=search_query)
         matching_quizzes = [
             q for q in quizzes_all
             if lib_filter.strip().lower() in f"{q['title']} {q['category']} {q['difficulty']}".lower()
@@ -1022,10 +1111,12 @@ def render_admin_dashboard() -> None:
             return
 
         share_url = ui.build_share_url(full_q["share_slug"])
-        st.markdown("**Permanent Shareable Link:**")
-        st.code(share_url, language="text")
+        with st.container(border=True):
+            st.markdown("<div class='clarvo-section-title'>Permanent Shareable Link</div>", unsafe_allow_html=True)
+            st.code(share_url, language="text")
 
         with st.form("admin_edit_quiz_full"):
+            st.markdown("<div class='clarvo-section-title'>Edit Quiz & Questions</div>", unsafe_allow_html=True)
             title = st.text_input("Title", value=full_q["title"])
             desc = st.text_area("Description", value=full_q["description"])
             c1, c2, c3, c4 = st.columns(4)
@@ -1087,6 +1178,7 @@ def render_admin_dashboard() -> None:
 
     elif picked == "Create Quiz":
         with st.form("admin_create_ai_quiz"):
+            st.markdown("<div class='clarvo-section-title'>Create New AI Quiz</div>", unsafe_allow_html=True)
             topic = st.text_input("Quiz Topic", placeholder="e.g., Cloud Architecture, Operating Systems, Biology")
             desc = st.text_input("Description (optional)", placeholder="Short quiz overview")
             c1, c2, c3, c4 = st.columns(4)
@@ -1132,8 +1224,18 @@ def render_admin_dashboard() -> None:
     elif picked == "Quiz Categories":
         cats_det = db.get_categories_detailed()
         if cats_det:
-            st.dataframe(pd.DataFrame(cats_det)[["id", "name", "description", "quiz_count"]], use_container_width=True)
+            cat_feed = [
+                {
+                    "icon": "fa-solid fa-tag",
+                    "actor": c["name"],
+                    "action": f"— {c.get('description') or 'Quiz category'}",
+                    "subtext": f"{c['quiz_count']} quizzes in category",
+                }
+                for c in cats_det
+            ]
+            ui.render_activity_feed_card("Categories Overview", cat_feed, "No categories yet.", max_items=len(cat_feed))
         with st.form("add_cat_form"):
+            st.markdown("<div class='clarvo-section-title'>Add New Category</div>", unsafe_allow_html=True)
             cname = st.text_input("New Category Name")
             cdesc = st.text_input("Description")
             if st.form_submit_button("Add Category", type="primary"):
@@ -1145,11 +1247,19 @@ def render_admin_dashboard() -> None:
                     st.error(msg)
 
     elif picked == "Campaigns":
-        st.markdown("Shareable quiz links remain active across edits. Copy any quiz URL below to invite learners.")
+        camp_feed = [
+            {
+                "icon": "fa-solid fa-link",
+                "actor": qz["title"],
+                "action": f"({qz['visibility']} · {'Published' if qz['is_published'] else 'Draft'})",
+                "subtext": ui.build_share_url(qz["share_slug"]),
+            }
+            for qz in quizzes_all
+        ]
+        ui.render_activity_feed_card("Active Share Links", camp_feed, "No quizzes available.", max_items=len(camp_feed) or 5)
         for qz in quizzes_all:
             link = ui.build_share_url(qz["share_slug"])
-            with st.container(border=True):
-                st.markdown(f"**{qz['title']}** &bull; `{qz['visibility']}` &bull; {'Published' if qz['is_published'] else 'Draft'}")
+            with st.expander(f"Copy Link — {qz['title']}"):
                 st.code(link, language="text")
 
     elif picked == "User Plans":
@@ -1177,8 +1287,16 @@ def render_admin_dashboard() -> None:
     elif picked == "Reports":
         if attempts_all:
             df_r = pd.DataFrame(attempts_all)
-            st.metric("Pass Rate (%)", f"{df_r['passed'].mean() * 100:.1f}%")
-            st.bar_chart(df_r.groupby("quiz_title")["id"].count(), height=240, color="#5B3FD9")
+            ui.render_metric_card("Overall Pass Rate", f"{df_r['passed'].mean() * 100:.1f}%", f"{len(df_r)} total attempts")
+            q_counts = df_r.groupby("quiz_title")["id"].count()
+            groups_rep = [{"label": str(k)[:10], "attempts": int(v)} for k, v in q_counts.items()]
+            ui.render_registration_growth_card(
+                groups=groups_rep,
+                series_meta=[{"key": "attempts", "label": "Attempts", "color": "#5445D6"}],
+                title="Attempts by Quiz",
+                subtitle="Total submissions across quiz catalog",
+                pill_label="Report",
+            )
             st.download_button(
                 "Export Attempts CSV",
                 data=df_r.drop(columns=["answers_snapshot_json"]).to_csv(index=False),
@@ -1194,6 +1312,7 @@ def render_admin_dashboard() -> None:
         st.info(f"Stored Key Status: `{quiz_engine.mask_api_key(cfg.get('api_key', ''))}` (Never exposed to regular users)")
 
         with st.form("groq_settings_form"):
+            st.markdown("<div class='clarvo-section-title'>Groq Model & API Configuration</div>", unsafe_allow_html=True)
             new_key = st.text_input(
                 "Groq API Key (leave unchanged to keep current key, or enter new key)",
                 value=cfg.get("api_key", ""),
@@ -1208,9 +1327,9 @@ def render_admin_dashboard() -> None:
 
             s_col, t_col = st.columns(2)
             with s_col:
-                save_btn = st.form_submit_button("💾 Save Settings", type="primary")
+                save_btn = st.form_submit_button("Save Settings", type="primary")
             with t_col:
-                test_btn = st.form_submit_button("🔌 Test API Connection")
+                test_btn = st.form_submit_button("Test API Connection")
 
         if save_btn:
             db.save_groq_settings(new_key, sel_model, temp, int(max_tok), sys_p)
@@ -1227,6 +1346,7 @@ def render_admin_dashboard() -> None:
 
     elif picked == "Platform Settings":
         with st.form("gen_settings_form"):
+            st.markdown("<div class='clarvo-section-title'>General Platform Rules</div>", unsafe_allow_html=True)
             pname = st.text_input("Platform Name", value=db.get_setting("platform_name", "Ai Quiz"))
             base_url = st.text_input("Public Base URL (optional, e.g. https://yourapp.streamlit.app)", value=st.session_state.get("public_base_url", ""))
             def_tl = st.number_input("Default Quiz Timer (seconds)", 30, 7200, int(db.get_setting("default_time_limit", "300")))

@@ -55,7 +55,7 @@ def inject_clarvo_light_theme() -> None:
         color-scheme: light !important;
         background-color: #F4F3FA !important;
         color: #121127 !important;
-        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
     }
     [data-testid="stHeader"] {
         background-color: rgba(244, 243, 250, 0.92) !important;
@@ -77,10 +77,11 @@ def inject_clarvo_light_theme() -> None:
         opacity: 1 !important;
         background-color: #FFFFFF !important;
         color: #121127 !important;
-        border: 1px solid #DCD8F0 !important;
-        border-radius: 10px !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 12px !important;
         min-width: 34px !important;
         min-height: 34px !important;
+        box-shadow: 0 2px 8px rgba(18, 17, 39, 0.04) !important;
     }
     [data-testid="stSidebarCollapsedControl"] svg, [data-testid="stExpandSidebarButton"] svg, [data-testid="stSidebarCollapseButton"] svg, [data-testid="collapsedControl"] svg, button[kind="headerNoPadding"] svg {
         fill: #121127 !important;
@@ -107,64 +108,95 @@ def inject_clarvo_light_theme() -> None:
         color: #121127 !important;
     }
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
-        color: #64627E !important;
+        color: #8E8CA6 !important;
     }
     code, pre code {
-        background-color: #EFECFB !important;
-        color: #4C32C2 !important;
-        border: 1px solid #DDD6FE !important;
-        border-radius: 6px !important;
-        padding: 2px 6px !important;
+        background-color: #F4F3FA !important;
+        color: #4B4963 !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 8px !important;
+        padding: 3px 8px !important;
         font-weight: 600 !important;
     }
+    /* Unified Card Container Styling across Forms, Expanders, Containers, DataFrames, Alerts */
     [data-testid="stForm"], [data-testid="stExpander"], [data-testid="stExpander"] > div, [data-testid="stVerticalBlockBorderWrapper"] {
         background-color: #FFFFFF !important;
         color: #121127 !important;
-        border-color: #E6E4F2 !important;
-        border-radius: 16px !important;
-        box-shadow: 0 6px 20px rgba(18, 17, 39, 0.04) !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 20px !important;
+        box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04) !important;
+    }
+    [data-testid="stExpander"] summary {
+        padding: 0.75rem 1rem !important;
+        font-weight: 600 !important;
+        color: #121127 !important;
     }
     .stTabs [data-baseweb="tab-list"] {
         background-color: #FFFFFF !important;
         border: 1px solid #E6E4F2 !important;
-        border-radius: 12px !important;
-        padding: 4px !important;
-        gap: 4px !important;
+        border-radius: 16px !important;
+        padding: 5px !important;
+        gap: 6px !important;
+        box-shadow: 0 4px 14px rgba(18, 17, 39, 0.03) !important;
     }
     .stTabs [data-baseweb="tab"] {
         background-color: transparent !important;
-        color: #64627E !important;
-        border-radius: 9px !important;
+        color: #6E6C88 !important;
+        border-radius: 11px !important;
         font-weight: 600 !important;
+        padding: 8px 16px !important;
     }
     .stTabs [aria-selected="true"] {
         background-color: #EFECFB !important;
-        color: #5B3FD9 !important;
+        color: #5445D6 !important;
     }
     [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea, [data-testid="stNumberInput"] input, [data-testid="stTextInput"] > div > div, [data-testid="stNumberInput"] > div > div, [data-baseweb="input"], [data-baseweb="input"] > div, [data-baseweb="base-input"], [data-baseweb="textarea"], [data-baseweb="select"] > div, [data-baseweb="select"] span, div[data-baseweb="input"] input, div[data-baseweb="base-input"] input {
         background-color: #FFFFFF !important;
         color: #121127 !important;
         -webkit-text-fill-color: #121127 !important;
-        border-color: #DCD8F0 !important;
+        border-color: #E6E4F2 !important;
+        border-radius: 12px !important;
     }
     [data-testid="stNumberInput"] button {
         background-color: #F4F3FA !important;
         color: #121127 !important;
-        border-color: #DCD8F0 !important;
+        border-color: #E6E4F2 !important;
     }
-    [data-testid="stVegaLiteChart"], [data-testid="stVegaLiteChart"] > div, [data-testid="stVegaLiteChart"] canvas, [data-testid="stDataFrame"], [data-testid="stDataFrame"] > div {
+    [data-testid="stDataFrame"], [data-testid="stDataFrame"] > div {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 18px !important;
+        padding: 6px !important;
+        box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04) !important;
+    }
+    [data-testid="stVegaLiteChart"], [data-testid="stVegaLiteChart"] > div, [data-testid="stVegaLiteChart"] canvas {
         background-color: #FFFFFF !important;
         color: #121127 !important;
     }
     [data-testid="stAlert"], [data-testid="stAlert"] > div {
         background-color: #FFFFFF !important;
         border: 1px solid #E6E4F2 !important;
-        border-radius: 12px !important;
+        border-radius: 16px !important;
         color: #121127 !important;
+        box-shadow: 0 6px 18px rgba(18, 17, 39, 0.03) !important;
     }
     [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] a {
         color: #121127 !important;
     }
+    [data-testid="stRadio"] > div[role="radiogroup"] {
+        background: #FFFFFF !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 16px !important;
+        padding: 10px 14px !important;
+        gap: 10px !important;
+    }
+    hr {
+        border: none !important;
+        border-top: 1px solid #ECEAF6 !important;
+        margin: 1.25rem 0 !important;
+    }
+    /* Sidebar Brand & Nav */
     .clarvo-brand-row {
         display: flex;
         align-items: center;
@@ -174,7 +206,7 @@ def inject_clarvo_light_theme() -> None:
     .clarvo-brand-badge {
         width: 36px;
         height: 36px;
-        border-radius: 10px;
+        border-radius: 11px;
         background: #5445D6;
         display: flex;
         align-items: center;
@@ -183,7 +215,7 @@ def inject_clarvo_light_theme() -> None:
         -webkit-text-fill-color: #FFFFFF !important;
         font-weight: 800;
         font-size: 16px;
-        box-shadow: 0 6px 14px rgba(84, 69, 214, 0.25);
+        box-shadow: 0 6px 14px rgba(84, 69, 214, 0.22);
     }
     .clarvo-brand-title {
         font-weight: 800;
@@ -197,8 +229,8 @@ def inject_clarvo_light_theme() -> None:
         align-items: center;
         gap: 7px;
         font-size: 0.78rem;
-        color: #6E6C88 !important;
-        -webkit-text-fill-color: #6E6C88 !important;
+        color: #8E8CA6 !important;
+        -webkit-text-fill-color: #8E8CA6 !important;
         padding: 0 6px 12px 6px;
         margin-bottom: 4px;
     }
@@ -243,8 +275,8 @@ def inject_clarvo_light_theme() -> None:
         background: #5445D6 !important;
         color: #FFFFFF !important;
         border: 1px solid #5445D6 !important;
-        border-radius: 16px !important;
-        box-shadow: 0 8px 18px rgba(84, 69, 214, 0.25) !important;
+        border-radius: 15px !important;
+        box-shadow: 0 8px 18px rgba(84, 69, 214, 0.22) !important;
     }
     [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] > div, [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] p, [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] span {
         color: #FFFFFF !important;
@@ -253,7 +285,7 @@ def inject_clarvo_light_theme() -> None:
     }
     .clarvo-sub-spacer {
         padding-left: 14px;
-        border-left: 2px solid #E4E1F4;
+        border-left: 2px solid #E6E4F2;
         margin-left: 12px;
         margin-top: 2px;
         margin-bottom: 6px;
@@ -282,12 +314,12 @@ def inject_clarvo_light_theme() -> None:
         margin-top: 12px;
     }
     .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"], .stDownloadButton > button[kind="primary"] {
-        background: #5B3FD9 !important;
+        background: #5445D6 !important;
         color: #FFFFFF !important;
-        border: 1px solid #5B3FD9 !important;
-        border-radius: 11px !important;
+        border: 1px solid #5445D6 !important;
+        border-radius: 12px !important;
         font-weight: 600 !important;
-        box-shadow: 0 6px 16px rgba(91, 63, 217, 0.22) !important;
+        box-shadow: 0 6px 16px rgba(84, 69, 214, 0.2) !important;
     }
     .stButton > button[kind="primary"] p, .stButton > button[kind="primary"] span, .stFormSubmitButton > button[kind="primary"] p, .stFormSubmitButton > button[kind="primary"] span, .stDownloadButton > button[kind="primary"] p, .stDownloadButton > button[kind="primary"] span {
         color: #FFFFFF !important;
@@ -296,9 +328,10 @@ def inject_clarvo_light_theme() -> None:
     .stButton > button[kind="secondary"], .stFormSubmitButton > button[kind="secondary"], .stDownloadButton > button[kind="secondary"] {
         background: #FFFFFF !important;
         color: #121127 !important;
-        border: 1px solid #DCD8F0 !important;
-        border-radius: 11px !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 12px !important;
         font-weight: 600 !important;
+        box-shadow: 0 2px 8px rgba(18, 17, 39, 0.03) !important;
     }
     .stButton > button[kind="secondary"] p, .stButton > button[kind="secondary"] span, .stFormSubmitButton > button[kind="secondary"] p, .stFormSubmitButton > button[kind="secondary"] span, .stDownloadButton > button[kind="secondary"] p, .stDownloadButton > button[kind="secondary"] span {
         color: #121127 !important;
@@ -311,10 +344,10 @@ def inject_clarvo_light_theme() -> None:
     [data-testid="stSidebar"] .clarvo-goal-card {
         background: #141229 !important;
         border: 1px solid #262346 !important;
-        border-radius: 18px !important;
+        border-radius: 20px !important;
         padding: 16px 18px !important;
         margin-top: 16px !important;
-        box-shadow: 0 12px 26px rgba(20, 18, 41, 0.18) !important;
+        box-shadow: 0 12px 26px rgba(20, 18, 41, 0.16) !important;
     }
     [data-testid="stSidebar"] .clarvo-goal-label {
         font-size: 0.8rem !important;
@@ -344,13 +377,14 @@ def inject_clarvo_light_theme() -> None:
     [data-testid="stSidebar"] .clarvo-goal-fill {
         height: 100%;
         border-radius: 999px;
-        background: linear-gradient(90deg, #5B3FD9 0%, #38BDF8 55%, #10B981 100%);
+        background: linear-gradient(90deg, #5445D6 0%, #38BDF8 55%, #10B981 100%);
         transition: width 0.25s ease;
     }
+    /* Unified Card & Header Components */
     .clarvo-header-banner {
         background: #FFFFFF;
         border: 1px solid #E6E4F2;
-        border-radius: 18px;
+        border-radius: 20px;
         padding: 1.35rem 1.65rem;
         margin-bottom: 1.15rem;
         box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04);
@@ -366,21 +400,21 @@ def inject_clarvo_light_theme() -> None:
         display: inline-flex;
         align-items: center;
         gap: 10px;
-        background: #F4F3FA;
+        background: #F8F7FC;
         border: 1px solid #E6E4F2;
         border-radius: 999px;
-        padding: 5px 12px 5px 5px;
+        padding: 5px 14px 5px 5px;
     }
     .clarvo-avatar-img {
-        width: 30px;
-        height: 30px;
+        width: 32px;
+        height: 32px;
         border-radius: 50%;
         object-fit: cover;
-        border: 1px solid #DCD8F0;
+        border: 1px solid #E6E4F2;
     }
     .clarvo-breadcrumb {
         font-size: 0.78rem;
-        color: #7A7894 !important;
+        color: #8E8CA6 !important;
         margin-bottom: 0.3rem;
     }
     .clarvo-tag {
@@ -390,39 +424,39 @@ def inject_clarvo_light_theme() -> None:
         font-size: 0.72rem;
         font-weight: 700;
         background: #EFECFB;
-        color: #5B3FD9 !important;
-        -webkit-text-fill-color: #5B3FD9 !important;
+        color: #5445D6 !important;
+        -webkit-text-fill-color: #5445D6 !important;
         margin-bottom: 0.45rem;
     }
     .clarvo-card {
         background: #FFFFFF;
         border: 1px solid #E6E4F2;
-        border-radius: 16px;
-        padding: 1.15rem 1.25rem;
-        box-shadow: 0 6px 20px rgba(18, 17, 39, 0.04);
+        border-radius: 20px;
+        padding: 1.2rem 1.35rem;
+        box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04);
         transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
         margin-bottom: 0.75rem;
     }
     .clarvo-card:hover {
         transform: translateY(-2px);
-        border-color: #C7C1F2;
-        box-shadow: 0 12px 26px rgba(91, 63, 217, 0.08);
+        border-color: #D2CCF5;
+        box-shadow: 0 12px 28px rgba(84, 69, 214, 0.07);
     }
     .clarvo-section-title {
-        font-size: 1rem;
+        font-size: 16px;
         font-weight: 700;
         color: #121127 !important;
         -webkit-text-fill-color: #121127 !important;
-        padding-bottom: 0.55rem;
-        margin-bottom: 0.7rem;
-        border-bottom: 1px solid #ECEAF6;
+        padding-bottom: 0.65rem;
+        margin-bottom: 0.75rem;
+        border-bottom: 1px solid #F1EFF9;
     }
     .clarvo-metric-label {
-        font-size: 0.76rem;
+        font-size: 0.78rem;
         font-weight: 600;
-        color: #64627E !important;
-        -webkit-text-fill-color: #64627E !important;
-        margin-bottom: 0.3rem;
+        color: #6E6C88 !important;
+        -webkit-text-fill-color: #6E6C88 !important;
+        margin-bottom: 0.35rem;
     }
     .clarvo-metric-val {
         font-size: 1.65rem;
@@ -434,13 +468,13 @@ def inject_clarvo_light_theme() -> None:
     .clarvo-metric-sub {
         display: inline-block;
         font-size: 0.74rem;
-        font-weight: 700;
-        color: #5B3FD9 !important;
-        -webkit-text-fill-color: #5B3FD9 !important;
+        font-weight: 600;
+        color: #5445D6 !important;
+        -webkit-text-fill-color: #5445D6 !important;
         background: #EFECFB;
-        padding: 2px 8px;
+        padding: 2px 9px;
         border-radius: 999px;
-        margin-top: 0.4rem;
+        margin-top: 0.45rem;
     }
     .diff-badge {
         display: inline-block;
@@ -449,14 +483,14 @@ def inject_clarvo_light_theme() -> None:
         font-size: 0.72rem;
         font-weight: 700;
     }
-    .diff-easy { background: #ECFDF5; color: #059669 !important; -webkit-text-fill-color: #059669 !important; border: 1px solid #A7F3D0; }
-    .diff-medium { background: #FFFBEB; color: #D97706 !important; -webkit-text-fill-color: #D97706 !important; border: 1px solid #FDE68A; }
-    .diff-hard { background: #FEF2F2; color: #DC2626 !important; -webkit-text-fill-color: #DC2626 !important; border: 1px solid #FECACA; }
+    .diff-easy { background: #CFECE4; color: #1F6F5C !important; -webkit-text-fill-color: #1F6F5C !important; }
+    .diff-medium { background: #F3E5BE; color: #7A5812 !important; -webkit-text-fill-color: #7A5812 !important; }
+    .diff-hard { background: #F6DDD2; color: #8C4A2E !important; -webkit-text-fill-color: #8C4A2E !important; }
     .clarvo-footer {
         margin-top: 2.5rem;
         padding-top: 1rem;
-        border-top: 1px solid #E6E4F2;
-        color: #7A7894 !important;
+        border-top: 1px solid #ECEAF6;
+        color: #8E8CA6 !important;
         font-size: 0.82rem;
         text-align: center;
     }
@@ -472,9 +506,9 @@ def build_avatar_data_uri(name: str, avatar_url: str = "") -> str:
     initials = "".join(part[0].upper() for part in (name or "U").strip().split()[:2]) or "U"
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
-        f'<rect width="64" height="64" rx="32" fill="#EFECFB"/>'
+        f'<rect width="64" height="64" rx="32" fill="#F3E5BE"/>'
         f'<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" '
-        f'font-family="Inter, Arial, sans-serif" font-size="24" font-weight="700" fill="#5B3FD9">{initials}</text>'
+        f'font-family="Inter, Arial, sans-serif" font-size="24" font-weight="700" fill="#7A5812">{initials}</text>'
         f"</svg>"
     )
     return f"data:image/svg+xml;utf8,{quote(svg)}"
@@ -611,13 +645,14 @@ def render_activity_feed_card(
     title: str,
     items: list[dict],
     empty_text: str = "No recent activity yet.",
-    default_icon: str = "fa-solid fa-user",
+    max_items: int = 5,
+    height_px: int | None = None,
 ) -> None:
     """
-    Renders an activity feed card matching the reference layout:
-    - Rounded white container with soft shadow
-    - Card title
-    - Rows with circular pastel badge (icon or initials), bold primary name + normal action text, and muted timestamp below
+    Unified Activity-Feed Card used across the entire app:
+    - Rounded white container (#FFFFFF) with subtle border (#E6E4F2) & soft elevation
+    - Clean bold title
+    - Rows with circular pastel badge (icon or initials), bold actor + regular action text, muted timestamp below, and hairline divider
     """
     palette = [
         ("#F3E5BE", "#7A5812"),
@@ -627,17 +662,19 @@ def render_activity_feed_card(
         ("#F6DDD2", "#8C4A2E"),
     ]
 
-    if not items:
-        rows_html = f'<div style="padding:18px 0;font-size:13px;color:#7A7894;">{empty_text}</div>'
+    visible_items = (items or [])[:max_items]
+    if not visible_items:
+        rows_html = f'<div style="padding:18px 0;font-size:13px;color:#8E8CA6;">{empty_text}</div>'
     else:
         rendered_rows = []
-        for idx, item in enumerate(items[:5]):
-            actor = str(item.get("actor", "User"))
+        for idx, item in enumerate(visible_items):
+            actor = str(item.get("actor", "Item"))
             action = str(item.get("action", ""))
-            stamp = _format_relative_stamp(str(item.get("timestamp", "")))
+            custom_sub = str(item.get("subtext", "")).strip()
+            stamp = custom_sub if custom_sub else _format_relative_stamp(str(item.get("timestamp", "")))
             icon_cls = str(item.get("icon") or "").strip()
             bg_col, fg_col = palette[idx % len(palette)]
-            border_css = "border-bottom:1px solid #F1EFF9;" if idx < min(len(items[:5]), 5) - 1 else ""
+            border_css = "border-bottom:1px solid #F1EFF9;" if idx < len(visible_items) - 1 else ""
 
             if icon_cls:
                 badge_inner = f'<i class="{icon_cls}" style="font-size:14px;color:{fg_col};"></i>'
@@ -673,6 +710,8 @@ def render_activity_feed_card(
             )
         rows_html = "".join(rendered_rows)
 
+    computed_h = height_px if height_px is not None else max(150, 82 + max(1, len(visible_items)) * 61)
+
     html_block = f"""
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <div style="
@@ -689,7 +728,7 @@ def render_activity_feed_card(
     </div>
     """
 
-    components.html(_compact_html(html_block), height=375)
+    components.html(_compact_html(html_block), height=computed_h)
 
 
 def render_registration_growth_card(
@@ -726,7 +765,7 @@ def render_registration_growth_card(
             f"""
             <div style="display:flex;align-items:center;gap:10px;height:36px;">
                 <div style="width:36px;text-align:right;font-size:11px;font-weight:500;color:#8E8CA6;flex-shrink:0;">{_fmt_tick(t)}</div>
-                <div style="flex:1;border-bottom:1px solid #EFEFF6;height:100%;"></div>
+                <div style="flex:1;border-bottom:1px solid #F1EFF9;height:100%;"></div>
             </div>
             """
         )
@@ -786,7 +825,7 @@ def render_registration_growth_card(
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px;">
             <div>
                 <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.25;">{title}</div>
-                <div style="font-size:12.5px;color:#7A7894;margin-top:3px;">{subtitle}</div>
+                <div style="font-size:12.5px;color:#8E8CA6;margin-top:3px;">{subtitle}</div>
             </div>
             <div style="
                 background:#FFFFFF;
@@ -833,31 +872,30 @@ def render_performance_area_card(
     title: str = "Quiz Performance Analytics",
     subtitle: str = "Average score trend across quizzes",
     pill_label: str = "Analytics",
+    unit_suffix: str = "%",
 ) -> None:
     if not points:
         points = [
-            {"label": "Quiz 1", "value": 0.0},
-            {"label": "Quiz 2", "value": 0.0},
-            {"label": "Quiz 3", "value": 0.0},
+            {"label": "Point 1", "value": 0.0},
+            {"label": "Point 2", "value": 0.0},
+            {"label": "Point 3", "value": 0.0},
         ]
 
     if len(points) == 1:
         points = [{"label": "Start", "value": points[0]["value"]}, points[0]]
 
     max_v = max(float(p.get("value", 0) or 0) for p in points)
-    if max_v <= 0:
-        y_max = 100.0
-    elif max_v <= 50:
-        y_max = 50.0
+    if unit_suffix == "%":
+        y_max = 50.0 if (0 < max_v <= 50) else 100.0
     else:
-        y_max = 100.0
+        y_max = max(4.0, float(((int(max_v) + 3) // 4) * 4))
 
     y_ticks = [y_max, y_max * 0.75, y_max * 0.5, y_max * 0.25, 0.0]
 
     def _fmt_y(val: float) -> str:
         if float(val).is_integer():
-            return f"{int(val)}%"
-        return f"{val:.0f}%"
+            return f"{int(val)}{unit_suffix}"
+        return f"{val:.0f}{unit_suffix}"
 
     svg_w = 680
     svg_h = 185
@@ -903,7 +941,7 @@ def render_performance_area_card(
     for tick in y_ticks:
         ty = pad_t + plot_h - ((tick / max(1.0, y_max)) * plot_h)
         grid_svg.append(
-            f'<line x1="{pad_l}" y1="{ty:.1f}" x2="{svg_w - pad_r}" y2="{ty:.1f}" stroke="#EFEFF6" stroke-width="1" />'
+            f'<line x1="{pad_l}" y1="{ty:.1f}" x2="{svg_w - pad_r}" y2="{ty:.1f}" stroke="#F1EFF9" stroke-width="1" />'
             f'<text x="{pad_l - 8}" y="{ty + 3.5:.1f}" text-anchor="end" fill="#8E8CA6" font-size="10.5" font-weight="500">{_fmt_y(tick)}</text>'
         )
 
@@ -935,16 +973,17 @@ def render_performance_area_card(
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;">
             <div>
                 <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.25;">{title}</div>
-                <div style="font-size:12.5px;color:#7A7894;margin-top:3px;">{subtitle}</div>
+                <div style="font-size:12.5px;color:#8E8CA6;margin-top:3px;">{subtitle}</div>
             </div>
             <div style="
-                background:#F2EFFF;
-                border:1px solid #E2DCFF;
-                border-radius:10px;
+                background:#FFFFFF;
+                border:1px solid #E6E4F2;
+                border-radius:11px;
                 padding:5px 12px;
                 font-size:12px;
                 font-weight:600;
-                color:#5B3FD9;
+                color:#121127;
+                box-shadow:0 2px 6px rgba(18,17,39,0.03);
                 white-space:nowrap;
             ">{pill_label}</div>
         </div>
@@ -991,14 +1030,14 @@ def render_dashboard_header(
                 <div class="clarvo-breadcrumb">{breadcrumb}</div>
                 <div class="clarvo-header-top">
                     <div>
-                        <h1 style="margin:0 0 0.25rem 0;color:#121127;">{title}</h1>
-                        <p style="margin:0;color:#64627E;">{subtitle}</p>
+                        <h1 style="margin:0 0 0.25rem 0;color:#121127;font-size:1.55rem;">{title}</h1>
+                        <p style="margin:0;color:#6E6C88;font-size:0.9rem;">{subtitle}</p>
                     </div>
                     <div class="clarvo-user-pill">
                         <img class="clarvo-avatar-img" src="{avatar_src}" alt="Profile avatar" />
                         <div>
                             <div style="font-size:0.84rem;font-weight:700;color:#121127;line-height:1.15;">{display_name}</div>
-                            <div style="font-size:0.71rem;color:#64627E;">{role_label} &bull; <i class="fa-regular fa-bell"></i> {notif_text}</div>
+                            <div style="font-size:0.71rem;color:#8E8CA6;">{role_label} &bull; <i class="fa-regular fa-bell"></i> {notif_text}</div>
                         </div>
                     </div>
                 </div>
@@ -1032,8 +1071,8 @@ def difficulty_badge(difficulty: str) -> str:
 
 def render_live_timer(remaining_seconds: int, total_seconds: int) -> None:
     components.html(
-        f"""<div id="clarvo-timer" style="font-family:Inter,system-ui,-apple-system,sans-serif;background:#FFFFFF;border:1px solid #DFDCF2;border-radius:14px;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;color:#121127;box-shadow:0 6px 18px rgba(18,17,39,0.04);"><div><div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#64627E;font-weight:700;">Countdown Timer</div><div id="clock" style="font-size:24px;font-weight:800;color:#5B3FD9;">--:--</div></div><div id="warn" style="font-size:13px;font-weight:600;color:#4B4963;">Quiz auto-submits when time reaches 00:00</div></div><script>let rem={max(0,int(remaining_seconds))};const total={max(1,int(total_seconds))};const clockEl=document.getElementById("clock");const warnEl=document.getElementById("warn");const boxEl=document.getElementById("clarvo-timer");function fmt(s){{const m=Math.floor(s/60);const sec=s%60;return String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");}}function tick(){{clockEl.textContent=fmt(rem);if(rem<=30&&rem>0){{clockEl.style.color="#DC2626";boxEl.style.borderColor="#FCA5A5";warnEl.style.color="#DC2626";warnEl.textContent="Warning: Under 30 seconds remaining!";}}else if(rem<=Math.floor(total*0.25)&&rem>0){{clockEl.style.color="#D97706";warnEl.style.color="#B45309";warnEl.textContent="Time is running low!";}}if(rem<=0){{clockEl.textContent="00:00";warnEl.textContent="Time expired — auto-submitting...";const btns=window.parent.document.querySelectorAll("button");for(const b of btns){{if(b.innerText&&b.innerText.includes("Submit Quiz")){{b.click();break;}}}}return;}}rem-=1;setTimeout(tick,1000);}}tick();</script>""",
-        height=82,
+        f"""<div id="clarvo-timer" style="font-family:Inter,system-ui,-apple-system,sans-serif;background:#FFFFFF;border:1px solid #E6E4F2;border-radius:20px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;color:#121127;box-shadow:0 8px 24px rgba(18,17,39,0.04);"><div><div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#8E8CA6;font-weight:700;">Countdown Timer</div><div id="clock" style="font-size:24px;font-weight:800;color:#5445D6;">--:--</div></div><div id="warn" style="font-size:13px;font-weight:500;color:#4B4963;">Quiz auto-submits when time reaches 00:00</div></div><script>let rem={max(0,int(remaining_seconds))};const total={max(1,int(total_seconds))};const clockEl=document.getElementById("clock");const warnEl=document.getElementById("warn");const boxEl=document.getElementById("clarvo-timer");function fmt(s){{const m=Math.floor(s/60);const sec=s%60;return String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");}}function tick(){{clockEl.textContent=fmt(rem);if(rem<=30&&rem>0){{clockEl.style.color="#DC2626";boxEl.style.borderColor="#FCA5A5";warnEl.style.color="#DC2626";warnEl.textContent="Warning: Under 30 seconds remaining!";}}else if(rem<=Math.floor(total*0.25)&&rem>0){{clockEl.style.color="#D97706";warnEl.style.color="#B45309";warnEl.textContent="Time is running low!";}}if(rem<=0){{clockEl.textContent="00:00";warnEl.textContent="Time expired — auto-submitting...";const btns=window.parent.document.querySelectorAll("button");for(const b of btns){{if(b.innerText&&b.innerText.includes("Submit Quiz")){{b.click();break;}}}}return;}}rem-=1;setTimeout(tick,1000);}}tick();</script>""",
+        height=88,
     )
 
 

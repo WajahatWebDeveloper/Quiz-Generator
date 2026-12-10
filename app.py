@@ -1,1417 +1,1401 @@
-import os
-import time
 from datetime import datetime
-from typing import Optional
-
-import pandas as pd
+import html as _html
+from urllib.parse import quote
 import streamlit as st
-from dotenv import load_dotenv
-
-import auth
-import database as db
-import pdf_exporter
-import quiz_engine
-import ui_components as ui
-
-load_dotenv()
-
-DEFAULT_GROQ_KEY = os.getenv("GROQ_API_KEY", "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")
-
-st.set_page_config(
-    page_title="Ai Quiz — AI Quiz Management Platform",
-    page_icon="◎",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
-
-db.init_db(seed_admin_hash=auth.hash_password("Admin@123"), default_groq_key=DEFAULT_GROQ_KEY)
-ui.inject_clarvo_light_theme()
-
-st.session_state.setdefault("authenticated", False)
-st.session_state.setdefault("current_user", None)
-st.session_state.setdefault("user_section", "Overview")
-st.session_state.setdefault("admin_section", "Overview")
-st.session_state.setdefault("active_quiz", None)
-st.session_state.setdefault("quiz_start_ts", None)
-st.session_state.setdefault("quiz_nonce", None)
-st.session_state.setdefault("last_result", None)
-st.session_state.setdefault("pending_quiz_slug", None)
-st.session_state.setdefault("public_base_url", os.getenv("APP_BASE_URL", ""))
-st.session_state.setdefault("quick_search", "")
-
-query_slug = st.query_params.get("quiz")
-if query_slug and not st.session_state.get("active_quiz"):
-    st.session_state["pending_quiz_slug"] = str(query_slug).strip()
-
-user = auth.current_user()
+import streamlit.components.v1 as components
 
 
-def _brand_name() -> str:
-    raw = db.get_setting("platform_name", "Ai Quiz") or "Ai Quiz"
-    if "coralquiz" in raw.lower() or "clarvo" in raw.lower():
-        return "Ai Quiz"
-    return raw
+def _compact_html(html_str: str) -> str:
+    return "\n".join(line.strip() for line in html_str.splitlines() if line.strip())
 
 
-def launch_quiz(quiz_payload: dict) -> None:
-    st.session_state["active_quiz"] = quiz_payload
-    st.session_state["quiz_start_ts"] = time.time()
-    st.session_state["quiz_nonce"] = quiz_engine.new_submission_nonce()
-    st.session_state["last_result"] = None
-    st.query_params["quiz"] = quiz_payload["share_slug"]
-    st.rerun()
+def _initials_badge_text(text: str) -> str:
+    parts = [p for p in (text or "").replace("_", " ").replace("-", " ").split() if p]
+    if not parts:
+        return "U"
+    if len(parts) == 1:
+        return parts[0][:2].upper()
+    return (parts[0][0] + parts[1][0]).upper()
 
 
-def _build_registration_growth_payload(users_all: list[dict]) -> tuple[list[dict], list[dict]]:
-    series_meta = [
-        {"key": "signups", "label": "Signups", "color": "#1E1B3A"},
-        {"key": "active", "label": "Active", "color": "#5445D6"},
-        {"key": "learners", "label": "Learners", "color": "#6C9EF8"},
-        {"key": "admins", "label": "Admins", "color": "#4CE0B3"},
-    ]
-
-    if not users_all:
-        return [
-            {"label": "Mon", "signups": 0, "active": 0, "learners": 0, "admins": 0},
-            {"label": "Tue", "signups": 0, "active": 0, "learners": 0, "admins": 0},
-            {"label": "Wed", "signups": 0, "active": 0, "learners": 0, "admins": 0},
-            {"label": "Thu", "signups": 0, "active": 0, "learners": 0, "admins": 0},
-        ], series_meta
-
-    df_u = pd.DataFrame(users_all).copy()
-    df_u["Period"] = df_u["created_at"].astype(str).str[:7]
-    periods = sorted(df_u["Period"].dropna().unique().tolist())[-6:]
-
-    groups = []
-    for p in periods:
-        sub = df_u[df_u["Period"] == p]
-        signups = int(len(sub))
-        active = int((sub.get("is_active", 1) == 1).sum())
-        learners = int((sub.get("role", "user") == "user").sum())
-        admins = int((sub.get("role", "user") == "admin").sum())
-        try:
-            dt_obj = datetime.strptime(p, "%Y-%m")
-            lbl = dt_obj.strftime("%b")
-        except Exception:
-            lbl = p
-        groups.append(
-            {
-                "label": lbl,
-                "signups": signups,
-                "active": active,
-                "learners": learners,
-                "admins": admins,
-            }
-        )
-
-    return groups, series_meta
+def _format_relative_stamp(iso_str: str) -> str:
+    if not iso_str:
+        return "Just now"
+    raw = str(iso_str).strip()
+    try:
+        cleaned = raw.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(cleaned)
+        if dt.tzinfo is not None:
+            dt = dt.astimezone().replace(tzinfo=None)
+        now = datetime.now()
+        diff = now - dt
+        secs = int(diff.total_seconds())
+        if secs < 60:
+            return "Just now"
+        mins = secs // 60
+        if mins < 60:
+            return f"{mins} min ago"
+        hrs = mins // 60
+        if hrs < 24:
+            return f"{hrs} h ago"
+        days = hrs // 24
+        if days == 1:
+            return f"Yesterday, {dt.strftime('%H:%M')}"
+        if days < 7:
+            return f"{days} d ago"
+        return dt.strftime("%b %d, %H:%M")
+    except Exception:
+        return raw[:16].replace("T", " ")
 
 
-def _build_performance_points(attempts_all: list[dict]) -> list[dict]:
-    if not attempts_all:
-        return []
-    df_a = pd.DataFrame(attempts_all).copy()
-    grouped = df_a.groupby("quiz_title", as_index=False)["score_percentage"].mean()
-    return [
-        {"label": str(row["quiz_title"]), "value": round(float(row["score_percentage"]), 1)}
-        for _, row in grouped.iterrows()
-    ]
+def inject_clarvo_light_theme() -> None:
+    raw_css = """
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <style>
+    html, body, :root, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stHeader"], [data-testid="stDecoration"] {
+        color-scheme: light !important;
+        background-color: #F4F3FA !important;
+        color: #121127 !important;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+    }
+    [data-testid="stHeader"] {
+        background-color: rgba(244, 243, 250, 0.92) !important;
+        backdrop-filter: blur(10px);
+        z-index: 999 !important;
+    }
+    [data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"], [data-testid="collapsedControl"] {
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        z-index: 1000 !important;
+    }
+    [data-testid="stSidebarCollapsedControl"] button, [data-testid="stExpandSidebarButton"] button, [data-testid="stSidebarCollapseButton"] button, [data-testid="collapsedControl"] button, button[kind="headerNoPadding"] {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 12px !important;
+        min-width: 34px !important;
+        min-height: 34px !important;
+        box-shadow: 0 2px 8px rgba(18, 17, 39, 0.04) !important;
+    }
+    [data-testid="stSidebarCollapsedControl"] svg, [data-testid="stExpandSidebarButton"] svg, [data-testid="stSidebarCollapseButton"] svg, [data-testid="collapsedControl"] svg, button[kind="headerNoPadding"] svg {
+        fill: #121127 !important;
+        color: #121127 !important;
+    }
+    [data-testid="stSidebar"], [data-testid="stSidebar"] > div, [data-testid="stSidebarContent"] {
+        background-color: #F8F7FC !important;
+        color: #121127 !important;
+        border-right: 1px solid #E6E4F2 !important;
+    }
+    [data-testid="stSidebar"] .block-container {
+        padding-top: 1.15rem;
+        padding-bottom: 1.15rem;
+        padding-left: 0.9rem;
+        padding-right: 0.9rem;
+    }
+    [data-testid="stToolbarActions"], [data-testid="stHeaderActionElements"], [data-testid="stDeployButton"], [data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stStatusWidget"], [data-testid="manage-app-button"], .stDeployButton, div[class*="viewerBadge"], div[class*="manageApp"] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+    h1, h2, h3, h4, h5, h6, p, span, li, label, [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li, [data-testid="stWidgetLabel"] label, [data-testid="stWidgetLabel"] p, [data-testid="stMetricLabel"] p, [data-testid="stMetricValue"] div, [data-testid="stCheckbox"] label, [data-testid="stCheckbox"] span, [data-testid="stRadio"] label, [data-testid="stRadio"] span {
+        color: #121127 !important;
+    }
+    [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
+        color: #8E8CA6 !important;
+    }
+    code, pre, pre code, [data-testid="stCode"], [data-testid="stCode"] > div, [data-testid="stCodeBlock"], [data-testid="stCodeBlock"] > div {
+        background-color: #F8F7FC !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 10px !important;
+    }
+    code {
+        padding: 2px 7px !important;
+        font-weight: 600 !important;
+    }
+    pre {
+        padding: 12px 14px !important;
+    }
+    [data-testid="stForm"], [data-testid="stExpander"], [data-testid="stExpander"] > div, [data-testid="stExpanderDetails"], [data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 20px !important;
+        box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04) !important;
+    }
+    [data-testid="stExpander"] summary {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        padding: 0.78rem 1.05rem !important;
+        font-weight: 600 !important;
+        border-radius: 18px !important;
+    }
+    [data-testid="stExpander"] summary svg {
+        fill: #121127 !important;
+        color: #121127 !important;
+    }
+    .stTabs [data-baseweb="tab-list"] {
+        background-color: #FFFFFF !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 16px !important;
+        padding: 5px !important;
+        gap: 6px !important;
+        box-shadow: 0 4px 14px rgba(18, 17, 39, 0.03) !important;
+    }
+    .stTabs [data-baseweb="tab"] {
+        background-color: transparent !important;
+        color: #6E6C88 !important;
+        border-radius: 11px !important;
+        font-weight: 600 !important;
+        padding: 8px 16px !important;
+    }
+    .stTabs [aria-selected="true"] {
+        background-color: #EFECFB !important;
+        color: #5445D6 !important;
+    }
+    [data-testid="stTextInput"] input,
+    [data-testid="stTextArea"] textarea,
+    [data-testid="stNumberInput"] input,
+    [data-testid="stTextInput"] > div > div,
+    [data-testid="stNumberInput"] > div > div,
+    [data-baseweb="input"],
+    [data-baseweb="input"] > div,
+    [data-baseweb="base-input"],
+    [data-baseweb="textarea"],
+    [data-baseweb="textarea"] > div,
+    [data-baseweb="select"],
+    [data-baseweb="select"] > div,
+    [data-baseweb="select"] > div > div,
+    [data-baseweb="select"] span,
+    [data-baseweb="select"] input,
+    div[data-baseweb="input"] input,
+    div[data-baseweb="base-input"] input {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        border-color: #E6E4F2 !important;
+        border-radius: 12px !important;
+    }
+    [data-baseweb="select"] svg {
+        fill: #121127 !important;
+        color: #121127 !important;
+    }
+    [data-baseweb="popover"],
+    [data-baseweb="popover"] > div,
+    [data-baseweb="menu"],
+    [data-baseweb="menu"] > div,
+    ul[data-testid="stSelectboxVirtualDropdown"],
+    ul[role="listbox"],
+    div[role="listbox"] {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 14px !important;
+        box-shadow: 0 12px 28px rgba(18, 17, 39, 0.10) !important;
+    }
+    li[role="option"],
+    div[role="option"],
+    [data-baseweb="menu"] li,
+    [data-baseweb="menu"] ul li,
+    ul[role="listbox"] li {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
+    li[role="option"] *,
+    div[role="option"] *,
+    [data-baseweb="menu"] li * {
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
+    li[role="option"]:hover,
+    li[role="option"][aria-selected="true"],
+    div[role="option"]:hover,
+    div[role="option"][aria-selected="true"],
+    [data-baseweb="menu"] li:hover {
+        background-color: #EFECFB !important;
+        color: #5445D6 !important;
+        -webkit-text-fill-color: #5445D6 !important;
+    }
+    li[role="option"]:hover *,
+    li[role="option"][aria-selected="true"] *,
+    [data-baseweb="menu"] li:hover * {
+        color: #5445D6 !important;
+        -webkit-text-fill-color: #5445D6 !important;
+    }
+    [data-testid="stNumberInput"] button {
+        background-color: #F4F3FA !important;
+        color: #121127 !important;
+        border-color: #E6E4F2 !important;
+    }
+    [data-testid="stDataFrame"],
+    [data-testid="stDataFrame"] > div,
+    [data-testid="stDataFrame"] > div > div,
+    [data-testid="stDataFrame"] iframe,
+    [data-testid="stTable"],
+    [data-testid="stTable"] table {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 18px !important;
+        box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04) !important;
+        --gdg-bg-cell: #FFFFFF !important;
+        --gdg-bg-cell-medium: #FAF9FE !important;
+        --gdg-bg-header: #F8F7FC !important;
+        --gdg-bg-header-has-focus: #EFECFB !important;
+        --gdg-bg-header-hovered: #F1EFF9 !important;
+        --gdg-text-dark: #121127 !important;
+        --gdg-text-medium: #4B4963 !important;
+        --gdg-text-light: #6E6C88 !important;
+        --gdg-text-header: #4B4963 !important;
+        --gdg-border-color: #ECEAF6 !important;
+        --gdg-horizontal-border-color: #ECEAF6 !important;
+        --gdg-accent-light: #EFECFB !important;
+        --gdg-accent-bg: #EFECFB !important;
+        --gdg-accent-fg: #5445D6 !important;
+    }
+    [data-testid="stDataFrame"] canvas,
+    [data-testid="stDataFrame"] [role="grid"],
+    [data-testid="stDataFrame"] [role="columnheader"],
+    [data-testid="stDataFrame"] [role="gridcell"] {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
+    [data-testid="stDataFrame"] [role="columnheader"] {
+        background-color: #F8F7FC !important;
+        color: #4B4963 !important;
+        -webkit-text-fill-color: #4B4963 !important;
+        font-weight: 700 !important;
+        border-bottom: 1px solid #E6E4F2 !important;
+    }
+    [data-testid="stDataFrame"] [role="gridcell"] {
+        border-bottom: 1px solid #F1EFF9 !important;
+    }
+    [data-testid="stTable"] thead th {
+        background-color: #F8F7FC !important;
+        color: #4B4963 !important;
+        -webkit-text-fill-color: #4B4963 !important;
+        border-bottom: 1px solid #E6E4F2 !important;
+    }
+    [data-testid="stTable"] tbody td {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        border-bottom: 1px solid #F1EFF9 !important;
+    }
+    [data-testid="stVegaLiteChart"], [data-testid="stVegaLiteChart"] > div, [data-testid="stVegaLiteChart"] canvas {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+    }
+    [data-testid="stAlert"], [data-testid="stAlert"] > div {
+        background-color: #FFFFFF !important;
+        border: 1px solid #E6E4F2 !important;
+        border-radius: 16px !important;
+        color: #121127 !important;
+        box-shadow: 0 6px 18px rgba(18, 17, 39, 0.03) !important;
+    }
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] a {
+        color: #121127 !important;
+    }
+    hr {
+        border: none !important;
+        border-top: 1px solid #ECEAF6 !important;
+        margin: 1.25rem 0 !important;
+    }
+    .clarvo-brand-row {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 2px 4px 6px 4px;
+    }
+    .clarvo-brand-badge {
+        width: 36px;
+        height: 36px;
+        border-radius: 11px;
+        background: #5445D6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        font-weight: 800;
+        font-size: 16px;
+        box-shadow: 0 6px 14px rgba(84, 69, 214, 0.22);
+    }
+    .clarvo-brand-title {
+        font-weight: 800;
+        font-size: 1.18rem;
+        line-height: 1.15;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
+    .clarvo-sub-status {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 0.78rem;
+        color: #8E8CA6 !important;
+        -webkit-text-fill-color: #8E8CA6 !important;
+        padding: 0 6px 12px 6px;
+        margin-bottom: 4px;
+    }
+    .clarvo-live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #10B981;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+    [data-testid="stSidebar"] div[data-testid="stButton"] > button, [data-testid="stSidebar"] button {
+        width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
+        background-color: transparent !important;
+        color: #2B2942 !important;
+        border: 1px solid transparent !important;
+        border-radius: 14px !important;
+        padding: 0.58rem 0.9rem !important;
+        font-weight: 600 !important;
+        font-size: 0.9rem !important;
+        transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease !important;
+        margin-bottom: 2px !important;
+        box-shadow: none !important;
+    }
+    [data-testid="stSidebar"] div[data-testid="stButton"] > button > div, [data-testid="stSidebar"] div[data-testid="stButton"] > button p, [data-testid="stSidebar"] div[data-testid="stButton"] > button span {
+        width: 100% !important;
+        text-align: left !important;
+        justify-content: flex-start !important;
+        color: #2B2942 !important;
+        -webkit-text-fill-color: #2B2942 !important;
+    }
+    [data-testid="stSidebar"] div[data-testid="stButton"] > button:hover {
+        background-color: #ECEAF7 !important;
+        color: #121127 !important;
+        transform: translateX(2px);
+    }
+    [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] {
+        background: #5445D6 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #5445D6 !important;
+        border-radius: 15px !important;
+        box-shadow: 0 8px 18px rgba(84, 69, 214, 0.22) !important;
+    }
+    [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] > div, [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] p, [data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] span {
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }
+    .clarvo-sub-spacer {
+        padding-left: 14px;
+        border-left: 2px solid #E6E4F2;
+        margin-left: 12px;
+        margin-top: 2px;
+        margin-bottom: 6px;
+    }
+    .clarvo-pill-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 8px;
+        background: #ECEAF7;
+        color: #2B2942 !important;
+        -webkit-text-fill-color: #2B2942 !important;
+        font-size: 0.76rem;
+        font-weight: 700;
+        margin-top: 7px;
+    }
+    .clarvo-ring-dot {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 3px solid #10B981;
+        margin-top: 12px;
+    }
+    [data-testid="stMain"] button[kind="primary"],
+    [data-testid="stMain"] .stButton > button[kind="primary"],
+    [data-testid="stMain"] .stFormSubmitButton > button[kind="primary"],
+    [data-testid="stMain"] .stDownloadButton > button[kind="primary"] {
+        background: #141229 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #141229 !important;
+        border-radius: 12px !important;
+        font-weight: 600 !important;
+        padding: 0.56rem 1.15rem !important;
+        min-height: 42px !important;
+        box-shadow: 0 6px 16px rgba(20, 18, 41, 0.14) !important;
+        transition: all 0.15s ease !important;
+    }
+    [data-testid="stMain"] button[kind="primary"]:hover,
+    [data-testid="stMain"] .stButton > button[kind="primary"]:hover,
+    [data-testid="stMain"] .stFormSubmitButton > button[kind="primary"]:hover,
+    [data-testid="stMain"] .stDownloadButton > button[kind="primary"]:hover {
+        background: #5445D6 !important;
+        border-color: #5445D6 !important;
+        color: #FFFFFF !important;
+    }
+    [data-testid="stMain"] button[kind="primary"] p,
+    [data-testid="stMain"] button[kind="primary"] span,
+    [data-testid="stMain"] button[kind="primary"] div {
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+    }
+    [data-testid="stMain"] button[kind="secondary"],
+    [data-testid="stMain"] .stButton > button:not([kind="primary"]),
+    [data-testid="stMain"] .stFormSubmitButton > button:not([kind="primary"]),
+    [data-testid="stMain"] .stDownloadButton > button:not([kind="primary"]) {
+        background: #FFFFFF !important;
+        color: #121127 !important;
+        border: 1px solid #DFDDF0 !important;
+        border-radius: 12px !important;
+        font-weight: 600 !important;
+        padding: 0.56rem 1.15rem !important;
+        min-height: 42px !important;
+        box-shadow: 0 2px 8px rgba(18, 17, 39, 0.03) !important;
+        transition: all 0.15s ease !important;
+    }
+    [data-testid="stMain"] button[kind="secondary"] p,
+    [data-testid="stMain"] button[kind="secondary"] span,
+    [data-testid="stMain"] button[kind="secondary"] div,
+    [data-testid="stMain"] .stFormSubmitButton > button:not([kind="primary"]) p,
+    [data-testid="stMain"] .stFormSubmitButton > button:not([kind="primary"]) span,
+    [data-testid="stMain"] .stFormSubmitButton > button:not([kind="primary"]) div {
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
+    [data-testid="stMain"] button:not([kind="primary"]):hover {
+        background: #F8F7FC !important;
+        border-color: #5445D6 !important;
+        color: #5445D6 !important;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-card, [data-testid="stSidebar"] .clarvo-goal-card div, [data-testid="stSidebar"] .clarvo-goal-card span, [data-testid="stSidebar"] .clarvo-goal-card i {
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-card {
+        background: #141229 !important;
+        border: 1px solid #262346 !important;
+        border-radius: 20px !important;
+        padding: 16px 18px !important;
+        margin-top: 16px !important;
+        box-shadow: 0 12px 26px rgba(20, 18, 41, 0.16) !important;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-label {
+        font-size: 0.8rem !important;
+        color: #B7B5CC !important;
+        -webkit-text-fill-color: #B7B5CC !important;
+        font-weight: 600 !important;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-num {
+        font-size: 1.55rem !important;
+        font-weight: 800 !important;
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-target {
+        font-size: 0.82rem !important;
+        color: #9593AD !important;
+        -webkit-text-fill-color: #9593AD !important;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-track {
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+        margin-top: 12px;
+    }
+    [data-testid="stSidebar"] .clarvo-goal-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #5445D6 0%, #38BDF8 55%, #10B981 100%);
+        transition: width 0.25s ease;
+    }
+    .clarvo-header-banner {
+        background: #FFFFFF;
+        border: 1px solid #E6E4F2;
+        border-radius: 20px;
+        padding: 1.35rem 1.65rem;
+        margin-bottom: 1.15rem;
+        box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04);
+    }
+    .clarvo-header-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .clarvo-user-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: #F8F7FC;
+        border: 1px solid #E6E4F2;
+        border-radius: 999px;
+        padding: 5px 14px 5px 5px;
+    }
+    .clarvo-avatar-img {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 1px solid #E6E4F2;
+    }
+    .clarvo-breadcrumb {
+        font-size: 0.78rem;
+        color: #8E8CA6 !important;
+        margin-bottom: 0.3rem;
+    }
+    .clarvo-tag {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: #EFECFB;
+        color: #5445D6 !important;
+        -webkit-text-fill-color: #5445D6 !important;
+        margin-bottom: 0.45rem;
+    }
+    .clarvo-card {
+        background: #FFFFFF;
+        border: 1px solid #E6E4F2;
+        border-radius: 20px;
+        padding: 1.2rem 1.35rem;
+        box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04);
+        transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+        margin-bottom: 0.75rem;
+    }
+    .clarvo-card:hover {
+        transform: translateY(-2px);
+        border-color: #D2CCF5;
+        box-shadow: 0 12px 28px rgba(84, 69, 214, 0.07);
+    }
+    .clarvo-section-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        padding-bottom: 0.65rem;
+        margin-bottom: 0.75rem;
+        border-bottom: 1px solid #F1EFF9;
+    }
+    .clarvo-metric-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #6E6C88 !important;
+        -webkit-text-fill-color: #6E6C88 !important;
+        margin-bottom: 0.35rem;
+    }
+    .clarvo-metric-val {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        line-height: 1.15;
+    }
+    .clarvo-metric-sub {
+        display: inline-block;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: #5445D6 !important;
+        -webkit-text-fill-color: #5445D6 !important;
+        background: #EFECFB;
+        padding: 2px 9px;
+        border-radius: 999px;
+        margin-top: 0.45rem;
+    }
+    .diff-badge {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+    }
+    .diff-easy { background: #CFECE4; color: #1F6F5C !important; -webkit-text-fill-color: #1F6F5C !important; }
+    .diff-medium { background: #F3E5BE; color: #7A5812 !important; -webkit-text-fill-color: #7A5812 !important; }
+    .diff-hard { background: #F6DDD2; color: #8C4A2E !important; -webkit-text-fill-color: #8C4A2E !important; }
+    .clarvo-footer {
+        margin-top: 2.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid #ECEAF6;
+        color: #8E8CA6 !important;
+        font-size: 0.82rem;
+        text-align: center;
+    }
+    </style>
+    """
+    st.markdown(_compact_html(raw_css), unsafe_allow_html=True)
 
-
-def _build_latest_users_feed(users_all: list[dict]) -> list[dict]:
-    feed = []
-    for u in (users_all or [])[:5]:
-        name = u.get("full_name") or u.get("username") or "User"
-        role_lbl = "Admin" if u.get("role") == "admin" else "Learner"
-        feed.append(
-            {
-                "actor": name,
-                "action": f"registered as {role_lbl} ({u.get('email', '')})",
-                "timestamp": u.get("created_at", ""),
-            }
-        )
-    return feed
-
-
-def _build_completed_quizzes_feed(attempts_all: list[dict]) -> list[dict]:
-    feed = []
-    for att in (attempts_all or [])[:5]:
-        actor = att.get("username") or "Learner"
-        score_val = float(att.get("score_percentage", 0.0) or 0.0)
-        q_title = att.get("quiz_title") or "Quiz"
-        feed.append(
-            {
-                "icon": "fa-solid fa-circle-check",
-                "actor": actor,
-                "action": f"scored {score_val:.1f}% on {q_title}",
-                "timestamp": att.get("completed_at", ""),
-            }
-        )
-    return feed
-
-
-def _build_created_quizzes_feed(quizzes_all: list[dict]) -> list[dict]:
-    feed = []
-    for qz in (quizzes_all or [])[:5]:
-        title = qz.get("title") or "Quiz"
-        cat = qz.get("category") or "General"
-        diff = qz.get("difficulty") or "Medium"
-        feed.append(
-            {
-                "icon": "fa-solid fa-wand-magic-sparkles",
-                "actor": title,
-                "action": f"created in {cat} ({diff})",
-                "timestamp": qz.get("created_at", ""),
-            }
-        )
-    return feed
-
-
-def render_shared_quiz_gate(slug: str) -> None:
-    quiz = db.get_quiz_with_questions_by_slug(slug)
-    st.markdown(
-        """
-        <div class="clarvo-header-banner">
-            <div class="clarvo-breadcrumb">Ai Quiz &rsaquo; Campaigns &rsaquo; Shared Quiz</div>
-            <div class="clarvo-tag">DIRECT QUIZ LINK</div>
-            <h2 style="margin:0;color:#121127;">Direct Quiz Access</h2>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    components.html(
+        """<script>(function(){const doc=window.parent.document;const styleId="clarvo-light-grid-patch";if(!doc.getElementById(styleId)){const s=doc.createElement("style");s.id=styleId;s.textContent='[data-testid="stDataFrame"],[data-testid="stDataFrame"]>div,[data-testid="stDataFrame"] iframe{background-color:#FFFFFF!important;color:#121127!important;border-color:#E6E4F2!important;}[data-baseweb="popover"],[data-baseweb="popover"]>div,[data-baseweb="menu"],ul[role="listbox"],li[role="option"]{background-color:#FFFFFF!important;color:#121127!important;-webkit-text-fill-color:#121127!important;}li[role="option"]:hover,li[role="option"][aria-selected="true"]{background-color:#EFECFB!important;color:#5445D6!important;-webkit-text-fill-color:#5445D6!important;}';doc.head.appendChild(s);}})();</script>""",
+        height=0,
     )
-    if not quiz or not quiz["is_published"] or quiz["visibility"] == "Private":
-        st.error("This shared quiz link is invalid, unpublished, or private.")
-        if st.button("Go to Login / Register"):
-            st.session_state["pending_quiz_slug"] = None
-            st.query_params.clear()
-            st.rerun()
+
+
+def render_clean_table(df: "pd.DataFrame") -> None:
+    if df is None or df.empty:
+        st.info("No rows to display.")
         return
 
-    with st.container(border=True):
-        st.markdown(f"<div class='clarvo-section-title'>{quiz['title']}</div>", unsafe_allow_html=True)
-        st.write(quiz["description"] or "Complete this quiz to test your knowledge.")
-        c1, c2, c3, c4 = st.columns(4)
-        with c1:
-            ui.render_metric_card("Category", quiz["category"])
-        with c2:
-            ui.render_metric_card("Difficulty", quiz["difficulty"])
-        with c3:
-            ui.render_metric_card("Questions", str(len(quiz["questions"])))
-        with c4:
-            ui.render_metric_card("Time Limit", f"{max(1, quiz['time_limit_seconds'] // 60)} min")
+    headers_html = "".join(
+        f"<th style='padding:11px 14px;text-align:left;font-size:12px;font-weight:700;color:#4B4963;background:#F8F7FC;border-bottom:1px solid #E6E4F2;white-space:nowrap;'>{col}</th>"
+        for col in df.columns
+    )
 
-    if not user:
-        st.warning("Please **Sign In** or **Register** to start this quiz and save your attempt to your account.")
-        render_auth_screen(redirect_slug=slug)
-    else:
-        b1, b2 = st.columns([1.5, 1])
-        with b1:
-            if st.button("▶ Start Quiz Now", type="primary", use_container_width=True):
-                st.session_state["pending_quiz_slug"] = None
-                launch_quiz(quiz)
-        with b2:
-            if st.button("Back to Dashboard", use_container_width=True):
-                st.session_state["pending_quiz_slug"] = None
-                st.query_params.clear()
-                st.rerun()
+    body_rows = []
+    for _, row in df.iterrows():
+        cells = "".join(
+            f"<td style='padding:11px 14px;font-size:13px;color:#121127;background:#FFFFFF;border-bottom:1px solid #F1EFF9;white-space:nowrap;'>{val}</td>"
+            for val in row
+        )
+        body_rows.append(f"<tr>{cells}</tr>")
+
+    table_html = (
+        "<div style='background:#FFFFFF;border:1px solid #E6E4F2;border-radius:18px;overflow-x:auto;box-shadow:0 8px 24px rgba(18,17,39,0.04);margin-bottom:12px;'>"
+        "<table style='width:100%;border-collapse:collapse;font-family:Inter,-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,sans-serif;'>"
+        f"<thead><tr>{headers_html}</tr></thead>"
+        f"<tbody>{''.join(body_rows)}</tbody>"
+        "</table></div>"
+    )
+    st.markdown(_compact_html(table_html), unsafe_allow_html=True)
 
 
-def render_auth_screen(redirect_slug: Optional[str] = None) -> None:
-    platform_name = _brand_name()
+def build_avatar_data_uri(name: str, avatar_url: str = "") -> str:
+    clean_url = (avatar_url or "").strip()
+    if clean_url.startswith(("http://", "https://", "data:image/")):
+        return clean_url
+    initials = "".join(part[0].upper() for part in (name or "U").strip().split()[:2]) or "U"
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+        f'<rect width="64" height="64" rx="32" fill="#F3E5BE"/>'
+        f'<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" '
+        f'font-family="Inter, Arial, sans-serif" font-size="24" font-weight="700" fill="#7A5812">{initials}</text>'
+        f"</svg>"
+    )
+    return f"data:image/svg+xml;utf8,{quote(svg)}"
+
+
+def render_clarvo_sidebar_header(brand_name: str = "Ai Quiz", status_text: str = "Quiz Studio · Active") -> None:
     st.markdown(
-        f"""
-        <div class="clarvo-header-banner">
-            <div class="clarvo-breadcrumb">Ai Quiz &rsaquo; Authentication</div>
-            <div class="clarvo-tag">AI QUIZ LIGHT WORKSPACE</div>
-            <h1 style="margin:0 0 0.35rem 0;color:#121127;">{platform_name}</h1>
-            <p style="margin:0;color:#6E6C88;">
-                Sign in or create an account to open your User Dashboard, take timed AI quizzes,
-                track score history, and compete on the leaderboard.
-            </p>
-        </div>
-        """,
+        _compact_html(
+            f"""
+            <div class="clarvo-brand-row">
+                <div class="clarvo-brand-badge"><i class="fa-solid fa-gauge-high"></i></div>
+                <div class="clarvo-brand-title">{brand_name}</div>
+            </div>
+            <div class="clarvo-sub-status">
+                <span class="clarvo-live-dot"></span>
+                <span>{status_text}</span>
+            </div>
+            """
+        ),
         unsafe_allow_html=True,
     )
 
-    tab_login, tab_reg, tab_forgot = st.tabs(["Login", "Register", "Forgot Password"])
 
-    with tab_login:
-        with st.form("login_form"):
-            st.markdown("<div class='clarvo-section-title'>Sign In to User Dashboard</div>", unsafe_allow_html=True)
-            ident = st.text_input("Username or Email")
-            pw = st.text_input("Password", type="password")
-            if st.form_submit_button("Sign In", type="primary"):
-                ok, msg, logged_user = auth.authenticate_user(ident, pw)
-                if ok and logged_user:
-                    auth.login_session(logged_user)
-                    st.session_state["user_section"] = "Overview"
-                    if redirect_slug:
-                        target_q = db.get_quiz_with_questions_by_slug(redirect_slug)
-                        st.session_state["pending_quiz_slug"] = None
-                        if target_q and target_q["is_published"] and target_q["visibility"] != "Private":
-                            launch_quiz(target_q)
-                    st.rerun()
-                else:
-                    st.error(msg)
+def render_clarvo_tree_nav(
+    nodes: list[dict],
+    active_key: str,
+    key_prefix: str = "nav",
+) -> str:
+    selected = active_key
+    for node in nodes:
+        n_key = node["key"]
+        n_label = node["label"]
+        children = node.get("children") or []
+        badge = node.get("badge")
+        live_ring = bool(node.get("live_ring"))
 
-    with tab_reg:
-        with st.form("register_form"):
-            st.markdown("<div class='clarvo-section-title'>Create New Account</div>", unsafe_allow_html=True)
-            full_name = st.text_input("Full Name")
-            username = st.text_input("Username (3–24 chars: letters, numbers, underscores)")
-            email = st.text_input("Email Address")
-            pw1 = st.text_input("Password (min 6 chars)", type="password")
-            pw2 = st.text_input("Confirm Password", type="password")
-            if st.form_submit_button("Create Account", type="primary"):
-                if pw1 != pw2:
-                    st.error("Passwords do not match.")
-                else:
-                    ok, msg = auth.register_user(username, email, pw1, full_name)
-                    if ok:
-                        st.session_state["user_section"] = "Overview"
-                        st.success(f"{msg} You can now sign in on the Login tab.")
-                    else:
-                        st.error(msg)
+        exp_state_key = f"{key_prefix}_exp_{n_key}"
+        child_keys = {c["key"] for c in children}
+        if active_key in child_keys:
+            st.session_state[exp_state_key] = True
+        st.session_state.setdefault(exp_state_key, False)
 
-    with tab_forgot:
-        with st.form("reset_req_form"):
-            st.markdown("<div class='clarvo-section-title'>1. Request Recovery Token</div>", unsafe_allow_html=True)
-            remail = st.text_input("Account Email")
-            if st.form_submit_button("Generate Recovery Token"):
-                ok, res = auth.initiate_password_reset(remail)
-                if ok:
-                    st.info(f"Recovery Token: **`{res}`** — enter this below with your new password.")
-                else:
-                    st.error(res)
+        is_active = (active_key == n_key) and not children
+        btn_type = "primary" if is_active else "secondary"
+        btn_label = f"  {n_label}"
 
-        with st.form("reset_do_form"):
-            st.markdown("<div class='clarvo-section-title'>2. Set New Password</div>", unsafe_allow_html=True)
-            cemail = st.text_input("Email", key="rst_email")
-            rtoken = st.text_input("Recovery Token", key="rst_tok")
-            npw = st.text_input("New Password", type="password", key="rst_pw")
-            if st.form_submit_button("Update Password", type="primary"):
-                ok, msg = auth.complete_password_reset(cemail, rtoken, npw)
-                if ok:
-                    st.success(msg)
-                else:
-                    st.error(msg)
-
-
-def render_active_quiz_runner() -> None:
-    quiz = st.session_state["active_quiz"]
-    st.markdown(
-        f"""
-        <div class="clarvo-header-banner">
-            <div class="clarvo-breadcrumb">Ai Quiz &rsaquo; Active Quiz</div>
-            <div class="clarvo-tag">{quiz['category']} &bull; {quiz['difficulty']}</div>
-            <h2 style="margin:0 0 0.3rem 0;color:#121127;">{quiz['title']}</h2>
-            <p style="margin:0;color:#6E6C88;">{quiz.get('description', '')}</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    time_limit = int(quiz.get("time_limit_seconds", 300))
-    passing_pct = float(quiz.get("passing_percentage", 60.0))
-    start_ts = st.session_state.get("quiz_start_ts") or time.time()
-    elapsed = int(time.time() - start_ts)
-    remaining = max(0, time_limit - elapsed)
-
-    if not st.session_state.get("last_result"):
-        ui.render_live_timer(remaining, time_limit)
-
-    questions = quiz.get("questions", [])
-    nonce = st.session_state.get("quiz_nonce") or "run"
-    answers_map_key = f"quiz_answers_{nonce}"
-    st.session_state.setdefault(answers_map_key, {})
-    answers: dict[int, Optional[str]] = st.session_state[answers_map_key]
-
-    for idx, q in enumerate(questions):
-        q_options = [str(o) for o in (q.get("options") or [])]
-        current_sel = answers.get(idx)
-
-        ui.render_question_option_card(
-            q_number=idx + 1,
-            total_questions=len(questions),
-            question_text=q.get("question", ""),
-            options=q_options,
-            selected_value=current_sel,
-        )
-
-        # Clean interactive choice buttons inside a compact row (no dropdown, no duplicate radio box)
-        opt_cols = st.columns(len(q_options) + (1 if current_sel is not None else 0))
-        for o_idx, opt_str in enumerate(q_options):
-            is_picked = current_sel == opt_str
-            short_lbl = f"Option {chr(65 + o_idx)}" + (" ✓" if is_picked else "")
-            with opt_cols[o_idx]:
-                if st.button(
-                    short_lbl,
-                    key=f"qopt_{nonce}_{idx}_{o_idx}",
-                    type="primary" if is_picked else "secondary",
-                    use_container_width=True,
-                    help=opt_str,
-                ):
-                    answers[idx] = opt_str
+        if children:
+            is_open = bool(st.session_state[exp_state_key])
+            if badge is not None:
+                c_main, c_meta = st.columns([4.6, 0.9])
+                with c_main:
+                    if st.button(btn_label, key=f"{key_prefix}_grp_{n_key}", type=btn_type, use_container_width=True):
+                        st.session_state[exp_state_key] = not is_open
+                        st.rerun()
+                with c_meta:
+                    st.markdown(f"<div class='clarvo-pill-badge'>{badge}</div>", unsafe_allow_html=True)
+            else:
+                if st.button(btn_label, key=f"{key_prefix}_grp_{n_key}", type=btn_type, use_container_width=True):
+                    st.session_state[exp_state_key] = not is_open
                     st.rerun()
 
-        if current_sel is not None:
-            with opt_cols[-1]:
-                if st.button("Reset", key=f"qclr_{nonce}_{idx}", type="secondary", use_container_width=True):
-                    answers[idx] = None
-                    st.rerun()
-
-        st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
-
-    st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
-    c_sub, c_exit = st.columns([2, 1])
-    with c_sub:
-        submitted = st.button("Submit Quiz", type="primary", use_container_width=True)
-    with c_exit:
-        if st.button("Exit Quiz", type="secondary", use_container_width=True):
-            st.session_state["active_quiz"] = None
-            st.session_state["last_result"] = None
-            st.query_params.clear()
-            st.rerun()
-
-    if (submitted or remaining == 0) and not st.session_state.get("last_result"):
-        final_elapsed = int(time.time() - start_ts)
-        timed_out = final_elapsed > time_limit
-        graded = quiz_engine.grade_quiz(
-            questions=questions,
-            user_answers=answers,
-            time_taken_seconds=min(final_elapsed, time_limit) if timed_out else final_elapsed,
-            time_limit_seconds=time_limit,
-            difficulty=quiz.get("difficulty", "Medium"),
-            passing_percentage=passing_pct,
-        )
-        graded["timed_out"] = timed_out
-        graded["quiz_title"] = quiz["title"]
-        graded["completed_at"] = datetime.utcnow().isoformat()
-        graded["unlocked_badges"] = []
-
-        if user and st.session_state.get("quiz_nonce"):
-            _, badges = db.record_quiz_attempt(
-                user_id=user["id"],
-                quiz_id=quiz.get("id"),
-                quiz_title=quiz["title"],
-                total_questions=graded["total_questions"],
-                correct_answers=graded["correct_answers"],
-                incorrect_answers=graded["incorrect_answers"],
-                score_percentage=graded["score_percentage"],
-                passing_percentage=graded["passing_percentage"],
-                passed=graded["passed"],
-                points_earned=graded["points_earned"],
-                time_taken_seconds=graded["time_taken_seconds"],
-                time_limit_seconds=time_limit,
-                timed_out=timed_out,
-                answers_snapshot=graded["snapshot"],
-            )
-            graded["unlocked_badges"] = badges
-            st.session_state["quiz_nonce"] = None
-
-        st.session_state["last_result"] = graded
-        st.rerun()
-
-    res = st.session_state.get("last_result")
-    if res:
-        st.divider()
-        if res["timed_out"]:
-            st.warning("Time limit reached — quiz was automatically submitted.")
-        if res["passed"]:
-            st.success(f"PASSED ({res['score_percentage']:.1f}% vs {res['passing_percentage']:.1f}% passing threshold)")
+            if is_open:
+                st.markdown("<div class='clarvo-sub-spacer'>", unsafe_allow_html=True)
+                for child in children:
+                    c_key = child["key"]
+                    c_label = child["label"]
+                    c_active = c_key == active_key
+                    if st.button(
+                        f"  {c_label}",
+                        key=f"{key_prefix}_sub_{c_key}",
+                        type="primary" if c_active else "secondary",
+                        use_container_width=True,
+                    ):
+                        selected = c_key
+                st.markdown("</div>", unsafe_allow_html=True)
         else:
-            st.error(f"Score: {res['score_percentage']:.1f}% — Passing score required: {res['passing_percentage']:.1f}%")
+            if live_ring or badge is not None:
+                c_main, c_meta = st.columns([4.7, 0.8])
+                with c_main:
+                    if st.button(btn_label, key=f"{key_prefix}_item_{n_key}", type=btn_type, use_container_width=True):
+                        selected = n_key
+                with c_meta:
+                    if live_ring:
+                        st.markdown("<div style='text-align:center;'><span class='clarvo-ring-dot'></span></div>", unsafe_allow_html=True)
+                    elif badge is not None:
+                        st.markdown(f"<div class='clarvo-pill-badge'>{badge}</div>", unsafe_allow_html=True)
+            else:
+                if st.button(btn_label, key=f"{key_prefix}_item_{n_key}", type=btn_type, use_container_width=True):
+                    selected = n_key
 
-        for b in res.get("unlocked_badges", []):
-            st.toast(f"Badge Unlocked: {b}", icon="🏅")
+    icon_map = {}
+    for node in nodes:
+        icon_map[node["label"]] = node.get("fa_icon") or "fa-solid fa-circle"
+        for child in (node.get("children") or []):
+            icon_map[child["label"]] = child.get("fa_icon") or "fa-solid fa-angle-right"
 
-        m1, m2, m3, m4 = st.columns(4)
-        mins, secs = divmod(res["time_taken_seconds"], 60)
-        with m1:
-            ui.render_metric_card("Score", f"{res['score_percentage']:.1f}%")
-        with m2:
-            ui.render_metric_card("Correct", f"{res['correct_answers']} / {res['total_questions']}")
-        with m3:
-            ui.render_metric_card("Points Earned", f"+{res['points_earned']}")
-        with m4:
-            ui.render_metric_card("Time Taken", f"{mins}m {secs}s")
+    items_js = ", ".join(f'"{k}": "{v}"' for k, v in icon_map.items())
+    components.html(
+        f"""<script>(function(){{const icons={{{items_js}}};const doc=window.parent.document;doc.querySelectorAll('[data-testid="stSidebar"] button').forEach(btn=>{{const p=btn.querySelector('p');if(!p)return;const txt=p.innerText.trim();const cls=icons[txt];if(!cls)return;if(!p.querySelector('i.fa-clarvo-nav')){{const i=doc.createElement('i');i.className=cls+' fa-clarvo-nav';i.style.marginRight='10px';i.style.width='16px';i.style.textAlign='center';p.prepend(i);}}}});}})();</script>""",
+        height=0,
+    )
 
-        pdf_bytes = pdf_exporter.generate_attempt_report_pdf(
-            {
-                "quiz_title": res["quiz_title"],
-                "completed_at": res["completed_at"],
-                "score_percentage": res["score_percentage"],
-                "passed": res["passed"],
-                "correct_answers": res["correct_answers"],
-                "total_questions": res["total_questions"],
-                "incorrect_answers": res["incorrect_answers"],
-                "points_earned": res["points_earned"],
-                "time_taken_seconds": res["time_taken_seconds"],
-                "answers_snapshot": res["snapshot"],
-            },
-            username=user["username"] if user else "Learner",
+    return selected
+
+
+def render_clarvo_goal_card(
+    label: str,
+    current_val: int,
+    target_val: int = 2000,
+    unit_suffix: str = "pts",
+) -> None:
+    safe_target = max(1, target_val)
+    pct = max(4, min(100, int((current_val / safe_target) * 100)))
+    st.markdown(
+        _compact_html(
+            f"""
+            <div class="clarvo-goal-card">
+                <div class="clarvo-goal-label"><i class="fa-solid fa-bullseye" style="margin-right:7px;"></i>{label}</div>
+                <div style="margin-top:8px;">
+                    <span class="clarvo-goal-num">{current_val:,}</span>
+                    <span class="clarvo-goal-target"> / {safe_target:,} {unit_suffix}</span>
+                </div>
+                <div class="clarvo-goal-track">
+                    <div class="clarvo-goal-fill" style="width:{pct}%;"></div>
+                </div>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def render_question_option_card(
+    q_number: int,
+    total_questions: int,
+    question_text: str,
+    options: list[str],
+    selected_value: str | None = None,
+    q_index: int = 0,
+    nonce: str = "run",
+) -> None:
+    safe_opts = [str(o) for o in (options or [])]
+    safe_q_text = _html.escape(str(question_text or ""))
+    sel_str = str(selected_value) if selected_value is not None else None
+    rows_html = []
+
+    for idx, opt in enumerate(safe_opts):
+        is_sel = sel_str is not None and opt == sel_str
+        safe_opt = _html.escape(opt)
+        border_css = "border-bottom:1px solid #F1EFF9;" if idx < len(safe_opts) - 1 else ""
+
+        if is_sel:
+            circle_html = """
+            <div style="
+                width:22px;height:22px;border-radius:50%;
+                background:#141229;border:2px solid #141229;
+                display:flex;align-items:center;justify-content:center;
+                flex-shrink:0;margin-top:1px;
+            ">
+                <i class="fa-solid fa-check" style="font-size:10px;color:#FFFFFF;"></i>
+            </div>
+            """
+            label_weight = "700"
+            label_color = "#121127"
+        else:
+            circle_html = """
+            <div style="
+                width:22px;height:22px;border-radius:50%;
+                background:#FFFFFF;border:1.8px solid #D4D2E3;
+                flex-shrink:0;margin-top:1px;
+            "></div>
+            """
+            label_weight = "500"
+            label_color = "#2B2942"
+
+        rows_html.append(
+            f"""
+            <div
+                class="quiz-opt-row"
+                data-q-idx="{int(q_index)}"
+                data-opt-idx="{int(idx)}"
+                data-nonce="{_html.escape(str(nonce))}"
+                style="
+                    display:flex;align-items:flex-start;gap:12px;
+                    padding:12px 6px;width:100%;box-sizing:border-box;
+                    cursor:pointer;border-radius:10px;{border_css}
+                "
+            >
+                {circle_html}
+                <div style="
+                    font-size:14px;font-weight:{label_weight};color:{label_color};
+                    line-height:1.4;word-break:break-word;overflow-wrap:anywhere;flex:1;
+                ">{safe_opt}</div>
+            </div>
+            """
         )
-        st.download_button(
-            "Download Attempt Report PDF",
-            data=pdf_bytes,
-            file_name=f"{res['quiz_title'].lower().replace(' ', '_')}_report.pdf",
-            mime="application/pdf",
-            type="primary",
-        )
 
-        review_feed = [
-            {
-                "icon": "fa-solid fa-circle-check" if item["is_correct"] else "fa-solid fa-circle-xmark",
-                "actor": f"Q{idx}. {item['question']}",
-                "action": f"— Your answer: {item['selected_answer']} (Correct: {item['correct_answer']})",
-                "subtext": item.get("explanation") or ("Correct answer" if item["is_correct"] else "Incorrect answer"),
-            }
-            for idx, item in enumerate(res["snapshot"], 1)
-        ]
-        ui.render_activity_feed_card(
-            title="Question-by-Question Review",
-            items=review_feed,
-            empty_text="No questions reviewed.",
-            max_items=max(1, len(review_feed)),
-        )
+    html_block = f"""
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <div id="qcard_{int(q_index)}" style="
+        background:#FFFFFF;
+        border:1px solid #E6E4F2;
+        border-radius:20px;
+        padding:20px 24px 16px 24px;
+        box-shadow:0 8px 24px rgba(18,17,39,0.04);
+        font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+        width:100%;
+        box-sizing:border-box;
+        margin-bottom:10px;
+    ">
+        <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.3;">Question {int(q_number)} of {int(total_questions)}</div>
+        <div style="font-size:12.5px;color:#8E8CA6;margin-top:2px;margin-bottom:12px;">Choose one answer</div>
+        <div style="font-size:14.5px;font-weight:600;color:#121127;padding-bottom:10px;border-bottom:1px solid #F1EFF9;line-height:1.45;">
+            {safe_q_text}
+        </div>
+        {''.join(rows_html)}
+    </div>
+    <script>
+    (function() {{
+        const root = document.getElementById("qcard_{int(q_index)}");
+        if (!root) return;
+        root.querySelectorAll(".quiz-opt-row").forEach(row => {{
+            row.addEventListener("mouseenter", () => {{ row.style.background = "#FAF9FE"; }});
+            row.addEventListener("mouseleave", () => {{ row.style.background = "transparent"; }});
+            row.addEventListener("click", () => {{
+                const qIdx = row.getAttribute("data-q-idx");
+                const oIdx = row.getAttribute("data-opt-idx");
+                const nVal = row.getAttribute("data-nonce");
+                const parentWin = window.parent;
+                const url = new URL(parentWin.location.href);
+                url.searchParams.set("ans_q", qIdx);
+                url.searchParams.set("ans_o", oIdx);
+                url.searchParams.set("ans_n", nVal);
+                parentWin.history.replaceState({{}}, "", url.toString());
+                parentWin.location.search = url.search;
+            }});
+        }});
+    }})();
+    </script>
+    """
+
+    row_h = 56 * len(safe_opts) + 155 + (max(0, len(safe_q_text) - 65) // 60) * 24
+    components.html(_compact_html(html_block), height=max(295, row_h))
 
 
-def _render_quiz_cards(quizzes: list[dict], key_ns: str) -> None:
-    if not quizzes:
-        st.info("No quizzes found matching your criteria.")
-        return
-    cols = st.columns(2)
-    for idx, qz in enumerate(quizzes):
-        with cols[idx % 2]:
-            mins = max(1, qz["time_limit_seconds"] // 60)
-            share_url = ui.build_share_url(qz["share_slug"])
-            st.markdown(
+def render_activity_feed_card(
+    title: str,
+    items: list[dict] | None = None,
+    empty_text: str = "No recent activity yet.",
+    max_items: int = 5,
+    height_px: int | None = None,
+    default_icon: str = "",
+) -> None:
+    palette = [
+        ("#F3E5BE", "#7A5812"),
+        ("#E5E7EB", "#4B5563"),
+        ("#CFECE4", "#1F6F5C"),
+        ("#E3EBD3", "#4F692A"),
+        ("#F6DDD2", "#8C4A2E"),
+    ]
+
+    safe_max = max(1, int(max_items or 5))
+    visible_items = list(items or [])[:safe_max]
+
+    if not visible_items:
+        rows_html = f'<div style="padding:18px 0;font-size:13px;color:#8E8CA6;">{empty_text}</div>'
+        computed_h = int(height_px) if height_px is not None else 170
+    else:
+        rendered_rows = []
+        estimated_total_h = 84
+
+        for idx, item in enumerate(visible_items):
+            actor = str((item or {}).get("actor", "Item"))
+            action = str((item or {}).get("action", ""))
+            custom_sub = str((item or {}).get("subtext", "")).strip()
+            stamp = custom_sub if custom_sub else _format_relative_stamp(str((item or {}).get("timestamp", "")))
+            icon_cls = str((item or {}).get("icon") or default_icon or "").strip()
+            bg_col, fg_col = palette[idx % len(palette)]
+            border_css = "border-bottom:1px solid #F1EFF9;" if idx < len(visible_items) - 1 else ""
+
+            if icon_cls:
+                badge_inner = f'<i class="{icon_cls}" style="font-size:14px;color:{fg_col};"></i>'
+            else:
+                badge_inner = _initials_badge_text(actor)
+
+            combined_len = len(actor) + len(action) + len(stamp)
+            row_h = 72 + (max(0, (combined_len - 85) // 75) * 20)
+            estimated_total_h += row_h
+
+            rendered_rows.append(
                 f"""
-                <div class="clarvo-card">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                        <span class="clarvo-tag" style="margin:0;">{qz['category']} &bull; {qz['visibility']}</span>
-                        {ui.difficulty_badge(qz['difficulty'])}
-                    </div>
-                    <div style="font-size:16px;font-weight:700;color:#121127;margin:4px 0 4px 0;">{qz['title']}</div>
-                    <div style="font-size:13px;color:#6E6C88;margin:0 0 12px 0;line-height:1.4;">{qz.get('description') or 'Timed interactive quiz.'}</div>
-                    <div style="border-top:1px solid #F1EFF9;padding-top:10px;font-size:12px;color:#8E8CA6;display:flex;gap:14px;">
-                        <span><i class="fa-regular fa-circle-question"></i> {qz['question_count']} Questions</span>
-                        <span><i class="fa-regular fa-clock"></i> {mins} min</span>
-                        <span><i class="fa-solid fa-bullseye"></i> Pass {qz['passing_percentage']:.0f}%</span>
+                <div style="display:flex;align-items:flex-start;gap:14px;padding:13px 0;width:100%;box-sizing:border-box;{border_css}">
+                    <div style="
+                        width:36px;
+                        height:36px;
+                        border-radius:50%;
+                        background:{bg_col};
+                        color:{fg_col};
+                        font-size:12px;
+                        font-weight:700;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        flex-shrink:0;
+                        margin-top:2px;
+                        letter-spacing:0.02em;
+                    ">{badge_inner}</div>
+                    <div style="min-width:0;flex:1;">
+                        <div style="font-size:13.5px;line-height:1.45;color:#121127;word-break:break-word;overflow-wrap:anywhere;">
+                            <span style="font-weight:700;color:#121127;">{actor}</span>
+                            <span style="font-weight:400;color:#4B4963;"> {action}</span>
+                        </div>
+                        <div style="font-size:12px;color:#8E8CA6;margin-top:4px;line-height:1.35;word-break:break-word;">{stamp}</div>
                     </div>
                 </div>
-                """,
-                unsafe_allow_html=True,
+                """
             )
-            c1, c2 = st.columns(2)
-            with c1:
-                if st.button("Start Quiz", key=f"{key_ns}_start_{qz['id']}", type="primary", use_container_width=True):
-                    full = db.get_quiz_with_questions_by_id(qz["id"])
-                    if full and full["questions"]:
-                        launch_quiz(full)
-                    else:
-                        st.warning("This quiz has no questions.")
-            with c2:
-                full = db.get_quiz_with_questions_by_id(qz["id"])
-                if full and full["questions"]:
-                    pdf_data = pdf_exporter.generate_quiz_sheet_pdf(
-                        full["title"], full["category"], full["difficulty"], full["questions"], include_answers=True
-                    )
-                    st.download_button(
-                        "Download PDF",
-                        data=pdf_data,
-                        file_name=f"{full['share_slug']}_quiz.pdf",
-                        mime="application/pdf",
-                        key=f"{key_ns}_pdf_{qz['id']}",
-                        use_container_width=True,
-                    )
-            with st.expander("Shareable Quiz Link"):
-                st.code(share_url, language="text")
+        rows_html = "".join(rendered_rows)
+        if height_px is not None:
+            computed_h = int(height_px)
+        else:
+            computed_h = max(240, estimated_total_h + 36)
+
+    html_block = f"""
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <div style="
+        background:#FFFFFF;
+        border:1px solid #E6E4F2;
+        border-radius:20px;
+        padding:20px 22px 16px 22px;
+        box-shadow:0 8px 24px rgba(18,17,39,0.04);
+        font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+        width:100%;
+        box-sizing:border-box;
+        margin-bottom:8px;
+    ">
+        <div style="font-size:16px;font-weight:700;color:#121127;margin-bottom:8px;line-height:1.3;">{title}</div>
+        {rows_html}
+    </div>
+    """
+
+    components.html(_compact_html(html_block), height=computed_h)
 
 
-def _render_quick_search_bar(placeholder: str, target_section_attr: str, target_section_name: str, key_name: str) -> str:
-    col_s, col_b = st.columns([4, 1])
-    with col_s:
-        val = st.text_input(
-            "Quick Search",
-            value=st.session_state.get("quick_search", ""),
-            placeholder=placeholder,
-            label_visibility="collapsed",
-            key=key_name,
+def render_registration_growth_card(
+    groups: list[dict],
+    series_meta: list[dict],
+    title: str = "User Registration Growth",
+    subtitle: str = "Account signups by period",
+    pill_label: str = "Growth",
+) -> None:
+    max_val = 1
+    for g in groups:
+        for s in series_meta:
+            v = float(g.get(s["key"], 0) or 0)
+            if v > max_val:
+                max_val = v
+
+    if max_val <= 4:
+        nice_max = 4
+    elif max_val <= 10:
+        nice_max = 10
+    else:
+        nice_max = int(((max_val + 3) // 4) * 4)
+
+    ticks = [nice_max, nice_max * 0.75, nice_max * 0.5, nice_max * 0.25, 0]
+
+    def _fmt_tick(val: float) -> str:
+        if float(val).is_integer():
+            return str(int(val))
+        return f"{val:.1f}"
+
+    grid_rows_html = []
+    for t in ticks:
+        grid_rows_html.append(
+            f"""
+            <div style="display:flex;align-items:center;gap:10px;height:36px;">
+                <div style="width:36px;text-align:right;font-size:11px;font-weight:500;color:#8E8CA6;flex-shrink:0;">{_fmt_tick(t)}</div>
+                <div style="flex:1;border-bottom:1px solid #F1EFF9;height:100%;"></div>
+            </div>
+            """
         )
-        st.session_state["quick_search"] = val
-    with col_b:
-        if st.button("Search", key=f"{key_name}_btn", type="primary", use_container_width=True):
-            st.session_state[target_section_attr] = target_section_name
-            st.rerun()
-    return val
 
-
-def render_user_dashboard() -> None:
-    attempts = db.get_user_attempts(user["id"])
-    badges = db.get_user_achievements(user["id"])
-    public_quizzes = db.get_quizzes(include_private=False, include_unpublished=False, public_catalog_only=True)
-
-    total_taken = len(attempts)
-    avg_score = round(sum(a["score_percentage"] for a in attempts) / total_taken, 1) if total_taken else 0.0
-    best_score = round(max((a["score_percentage"] for a in attempts), default=0.0), 1)
-    total_points = sum(a["points_earned"] for a in attempts)
-
-    user_nodes = [
-        {"key": "Overview", "fa_icon": "fa-solid fa-table-cells-large", "label": "Overview"},
-        {"key": "Explore Quizzes", "fa_icon": "fa-solid fa-magnifying-glass", "label": "Explore Quizzes", "live_ring": True},
-        {
-            "key": "My Quizzes",
-            "fa_icon": "fa-solid fa-wand-magic-sparkles",
-            "label": "My Quizzes",
-            "children": [
-                {"key": "My Quizzes", "fa_icon": "fa-solid fa-sparkles", "label": "AI Generator & Mine"},
-                {"key": "Quiz History", "fa_icon": "fa-solid fa-clock-rotate-left", "label": "Quiz History"},
-            ],
-        },
-        {
-            "key": "Leaderboard",
-            "fa_icon": "fa-solid fa-trophy",
-            "label": "Leaderboard",
-            "badge": len(badges),
-            "children": [
-                {"key": "Leaderboard", "fa_icon": "fa-solid fa-medal", "label": "Rankings"},
-                {"key": "Achievements", "fa_icon": "fa-solid fa-award", "label": "Achievements"},
-                {"key": "Reports", "fa_icon": "fa-solid fa-chart-column", "label": "Reports"},
-            ],
-        },
-        {
-            "key": "Settings",
-            "fa_icon": "fa-solid fa-gear",
-            "label": "Settings",
-            "children": [
-                {"key": "My Profile", "fa_icon": "fa-solid fa-user", "label": "My Profile"},
-                {"key": "Settings", "fa_icon": "fa-solid fa-sliders", "label": "Workspace Info"},
-            ],
-        },
-        {"key": "Logout", "fa_icon": "fa-solid fa-right-from-bracket", "label": "Logout"},
-    ]
-
-    with st.sidebar:
-        ui.render_clarvo_sidebar_header("Ai Quiz", f"@{user['username']} · User Dashboard")
-        picked = ui.render_clarvo_tree_nav(
-            user_nodes,
-            active_key=st.session_state["user_section"],
-            key_prefix="u_nav",
+    bar_area_px = 148
+    group_cols_html = []
+    for g in groups:
+        bars_html = []
+        for s in series_meta:
+            val = float(g.get(s["key"], 0) or 0)
+            ratio = max(0.0, min(1.0, val / float(nice_max)))
+            h_px = int(round(ratio * bar_area_px))
+            if val > 0 and h_px < 10:
+                h_px = 10
+            bars_html.append(
+                f"""
+                <div title="{s['label']}: {int(val) if val.is_integer() else val}" style="
+                    width:8px;
+                    height:{h_px}px;
+                    background:{s['color']};
+                    border-radius:999px;
+                    transition:height 0.25s ease;
+                "></div>
+                """
+            )
+        group_cols_html.append(
+            f"""
+            <div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:44px;">
+                <div style="height:{bar_area_px}px;display:flex;align-items:flex-end;justify-content:center;gap:6px;width:100%;">
+                    {''.join(bars_html)}
+                </div>
+                <div style="margin-top:8px;font-size:11.5px;font-weight:500;color:#6E6C88;white-space:nowrap;">{g['label']}</div>
+            </div>
+            """
         )
-        ui.render_clarvo_goal_card("Mastery goal", total_points, 2000, unit_suffix="pts")
 
-    if picked == "Logout":
-        auth.logout_session()
-        st.rerun()
-
-    if picked != st.session_state["user_section"]:
-        st.session_state["user_section"] = picked
-        st.rerun()
-
-    display_name = user.get("full_name") or user["username"]
-    ui.render_dashboard_header(
-        breadcrumb=f"Ai Quiz &rsaquo; User Dashboard &rsaquo; {picked}",
-        title=f"Welcome back, {display_name}" if picked == "Overview" else picked,
-        subtitle=f"{total_taken} quizzes completed &bull; {total_points:,} mastery points &bull; {len(badges)} badges",
-        display_name=display_name,
-        role_label="User",
-        avatar_url=user.get("avatar_url", ""),
-        badge_count=len(badges),
+    legend_html = "".join(
+        f"""
+        <div style="display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:#4B4963;">
+            <span style="width:9px;height:9px;border-radius:50%;background:{s['color']};display:inline-block;"></span>
+            <span>{s['label']}</span>
+        </div>
+        """
+        for s in series_meta
     )
 
-    search_query = _render_quick_search_bar(
-        placeholder="Search quizzes or topics...",
-        target_section_attr="user_section",
-        target_section_name="Explore Quizzes",
-        key_name="u_top_search",
-    )
+    html_block = f"""
+    <div style="
+        background:#FFFFFF;
+        border:1px solid #E6E4F2;
+        border-radius:20px;
+        padding:20px 22px 18px 22px;
+        box-shadow:0 8px 24px rgba(18,17,39,0.04);
+        font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+        margin-bottom:4px;
+    ">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px;">
+            <div>
+                <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.25;">{title}</div>
+                <div style="font-size:12.5px;color:#8E8CA6;margin-top:3px;">{subtitle}</div>
+            </div>
+            <div style="
+                background:#FFFFFF;
+                border:1px solid #E6E4F2;
+                border-radius:11px;
+                padding:6px 13px;
+                font-size:12px;
+                font-weight:600;
+                color:#121127;
+                box-shadow:0 2px 6px rgba(18,17,39,0.03);
+                white-space:nowrap;
+            ">{pill_label}</div>
+        </div>
 
-    if picked == "Overview":
-        m1, m2, m3, m4 = st.columns(4)
-        with m1:
-            ui.render_metric_card("Quizzes Attempted", str(total_taken), f"{len(badges)} badges")
-        with m2:
-            ui.render_metric_card("Average Score", f"{avg_score}%", "Overall accuracy")
-        with m3:
-            ui.render_metric_card("Best Score", f"{best_score}%", "Personal high")
-        with m4:
-            ui.render_metric_card("Total Points", f"{total_points:,}", "Goal 2,000 pts")
+        <div style="position:relative;padding-bottom:6px;">
+            <div style="display:flex;flex-direction:column;">
+                {''.join(grid_rows_html)}
+            </div>
+            <div style="
+                position:absolute;
+                top:18px;
+                left:46px;
+                right:0;
+                display:flex;
+                align-items:flex-end;
+                justify-content:space-around;
+                gap:8px;
+            ">
+                {''.join(group_cols_html)}
+            </div>
+        </div>
 
-        ch1, ch2 = st.columns(2)
-        with ch1:
-            perf_pts = [
-                {"label": f"#{i}", "value": round(float(a["score_percentage"]), 1)}
-                for i, a in enumerate(reversed(attempts[-10:]), 1)
-            ]
-            ui.render_performance_area_card(
-                points=perf_pts,
-                title="Score Performance",
-                subtitle="Score trend across recent attempts",
-                pill_label="Trend",
-                unit_suffix="%",
-            )
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:18px;margin-top:16px;padding-top:4px;">
+            {legend_html}
+        </div>
+    </div>
+    """
 
-        with ch2:
-            if attempts:
-                df_wk = pd.DataFrame(attempts)
-                df_wk["Date"] = df_wk["completed_at"].str[:10]
-                daily_pts = df_wk.groupby("Date")["points_earned"].sum().tail(6)
-                groups_u = [{"label": str(k)[5:], "points": int(v)} for k, v in daily_pts.items()]
-            else:
-                groups_u = [
-                    {"label": "Day 1", "points": 0},
-                    {"label": "Day 2", "points": 0},
-                    {"label": "Day 3", "points": 0},
-                ]
-            ui.render_registration_growth_card(
-                groups=groups_u,
-                series_meta=[{"key": "points", "label": "Points Earned", "color": "#5445D6"}],
-                title="Daily Points Earned",
-                subtitle="Mastery points collected by date",
-                pill_label="Points",
-            )
-
-        a1, a2 = st.columns(2)
-        with a1:
-            u_act_items = [
-                {
-                    "icon": "fa-solid fa-circle-check",
-                    "actor": act.get("quiz_title", "Quiz"),
-                    "action": f"scored {float(act.get('score_percentage', 0.0)):.1f}% (+{int(act.get('points_earned', 0))} pts)",
-                    "timestamp": act.get("completed_at", ""),
-                }
-                for act in attempts[:5]
-            ]
-            ui.render_activity_feed_card(title="Recent Quiz Activity", items=u_act_items, empty_text="No attempts yet.")
-
-        with a2:
-            u_badge_items = [
-                {
-                    "icon": "fa-solid fa-award",
-                    "actor": b.get("badge_title", "Badge"),
-                    "action": f"unlocked — {b.get('badge_description', '')}",
-                    "timestamp": b.get("awarded_at", ""),
-                }
-                for b in badges[:5]
-            ]
-            ui.render_activity_feed_card(title="Recent Achievements", items=u_badge_items, empty_text="Complete quizzes to unlock badges.")
-
-        st.markdown("<div class='clarvo-section-title' style='margin-top:0.5rem;'>Recommended Quizzes</div>", unsafe_allow_html=True)
-        _render_quiz_cards(public_quizzes[:4], "u_rec")
-
-    elif picked == "Explore Quizzes":
-        f1, f2, f3 = st.columns([2, 1, 1])
-        with f1:
-            q_search = st.text_input("Search quizzes", value=search_query, placeholder="Title, topic, description...")
-        with f2:
-            q_cat = st.selectbox("Category", ["All"] + db.get_category_names())
-        with f3:
-            q_diff = st.selectbox("Difficulty", ["All", "Easy", "Medium", "Hard"])
-        filtered = db.get_quizzes(search=q_search, category=q_cat, difficulty=q_diff, include_private=False, public_catalog_only=True)
-        _render_quiz_cards(filtered, "u_exp")
-
-    elif picked == "My Quizzes":
-        with st.form("user_gen_quiz_form"):
-            st.markdown("<div class='clarvo-section-title'>Generate AI Quiz</div>", unsafe_allow_html=True)
-            topic = st.text_input("Topic", placeholder="e.g., Data Structures, World History, SQL")
-            c1, c2, c3, c4 = st.columns(4)
-            with c1:
-                count = st.slider("Questions", 1, 12, 5)
-            with c2:
-                diff = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"], index=1)
-            with c3:
-                cat = st.selectbox("Category", db.get_category_names() or ["General Knowledge"])
-            with c4:
-                mins = st.number_input("Time Limit (mins)", 1, 60, max(1, int(db.get_setting("default_time_limit", "300")) // 60))
-            vis = st.selectbox("Visibility", ["Public", "Unlisted"])
-            if st.form_submit_button("Generate & Save Quiz", type="primary"):
-                if not topic.strip():
-                    st.warning("Please enter a quiz topic.")
-                else:
-                    with st.spinner("Generating quiz with Groq..."):
-                        try:
-                            qs = quiz_engine.generate_ai_quiz(topic.strip(), count, diff)
-                            _, slug = db.save_quiz_to_db(
-                                title=f"{topic.strip().title()} Quiz",
-                                description=f"{diff} quiz on {topic.strip()}.",
-                                category=cat,
-                                difficulty=diff,
-                                time_limit_seconds=int(mins) * 60,
-                                questions=qs,
-                                created_by=user["id"],
-                                passing_percentage=float(db.get_setting("default_passing_score", "60")),
-                                visibility=vis,
-                                is_published=1,
-                            )
-                            st.success(f"Quiz created! Share link: `{ui.build_share_url(slug)}`")
-                            st.rerun()
-                        except Exception as exc:
-                            st.error(str(exc))
-
-        st.markdown("<div class='clarvo-section-title' style='margin-top:0.5rem;'>Quizzes Created by You</div>", unsafe_allow_html=True)
-        mine = db.get_quizzes(creator_id=user["id"], include_private=True, include_unpublished=True, public_catalog_only=False)
-        _render_quiz_cards(mine, "u_mine")
-
-    elif picked == "Quiz History":
-        if not attempts:
-            st.info("No quiz attempts recorded yet.")
-        else:
-            h1, h2, h3 = st.columns([2, 1, 1])
-            with h1:
-                h_q = st.text_input("Search attempt by quiz title", value=search_query)
-            with h2:
-                h_min = st.slider("Min Score %", 0, 100, 0)
-            with h3:
-                h_sort = st.selectbox("Sort", ["Newest", "Highest Score", "Fastest"])
-
-            rows = [a for a in attempts if h_q.strip().lower() in a["quiz_title"].lower() and a["score_percentage"] >= h_min]
-            if h_sort == "Highest Score":
-                rows.sort(key=lambda x: x["score_percentage"], reverse=True)
-            elif h_sort == "Fastest":
-                rows.sort(key=lambda x: x["time_taken_seconds"])
-
-            history_feed = [
-                {
-                    "icon": "fa-solid fa-circle-check" if att.get("passed") else "fa-solid fa-circle-xmark",
-                    "actor": att["quiz_title"],
-                    "action": f"scored {att['score_percentage']:.1f}% ({att['correct_answers']}/{att['total_questions']} correct, +{att['points_earned']} pts)",
-                    "timestamp": att["completed_at"],
-                }
-                for att in rows[:10]
-            ]
-            ui.render_activity_feed_card(title="Attempt Summary", items=history_feed, empty_text="No matching attempts.", max_items=max(1, len(history_feed)))
-
-            for att in rows:
-                mins, secs = divmod(att["time_taken_seconds"], 60)
-                verdict = "Passed" if att.get("passed") else "Failed"
-                with st.expander(
-                    f"{att['quiz_title']} — {att['score_percentage']:.1f}% ({verdict}) | {att['correct_answers']}/{att['total_questions']} | {mins}m {secs}s"
-                ):
-                    st.write(f"**Points Earned:** +{att['points_earned']} | **Timed Out:** {'Yes' if att['timed_out'] else 'No'}")
-                    pdf_bytes = pdf_exporter.generate_attempt_report_pdf(att, user["username"])
-                    st.download_button(
-                        "Download Report PDF",
-                        data=pdf_bytes,
-                        file_name=f"history_{att['id']}.pdf",
-                        mime="application/pdf",
-                        key=f"hist_pdf_{att['id']}",
-                    )
-                    for i, item in enumerate(att["answers_snapshot"], 1):
-                        mark = "✅" if item["is_correct"] else "❌"
-                        st.markdown(f"**Q{i}. {item['question']}** {mark} — Yours: `{item['selected_answer']}` | Correct: `{item['correct_answer']}`\n\n_{item.get('explanation', '')}_")
-
-    elif picked == "Leaderboard":
-        period = st.radio("Period", ["All-Time", "Monthly", "Weekly"], horizontal=True)
-        lb = db.get_leaderboard(period=period)
-        if lb:
-            lb_feed = [
-                {
-                    "actor": row["username"],
-                    "action": f"ranked #{idx} with {row['total_points']:,} pts ({row['average_score']:.1f}% avg)",
-                    "subtext": f"{row['quizzes_completed']} quizzes completed · {row['badge_count']} badges",
-                }
-                for idx, row in enumerate(lb[:10], 1)
-            ]
-            ui.render_activity_feed_card(title=f"{period} Top Learners", items=lb_feed, empty_text="No rankings yet.", max_items=max(1, len(lb_feed)))
-
-            df_lb = pd.DataFrame(lb)[["username", "total_points", "quizzes_completed", "average_score", "badge_count"]].copy()
-            df_lb.insert(0, "Rank", range(1, len(df_lb) + 1))
-            df_lb.columns = ["Rank", "Username", "Points", "Completed", "Avg Score %", "Badges"]
-            ui.render_clean_table(df_lb)
-        else:
-            st.info("No leaderboard entries for this period yet.")
-
-    elif picked == "Achievements":
-        if not badges:
-            st.info("No badges earned yet. Complete quizzes and pass challenges to unlock badges.")
-        else:
-            all_badges_feed = [
-                {
-                    "icon": "fa-solid fa-award",
-                    "actor": b["badge_title"],
-                    "action": f"— {b['badge_description']}",
-                    "timestamp": b["awarded_at"],
-                }
-                for b in badges
-            ]
-            ui.render_activity_feed_card(title="Unlocked Achievements", items=all_badges_feed, empty_text="No badges yet.", max_items=max(1, len(all_badges_feed)))
-
-    elif picked == "Reports":
-        if not attempts:
-            st.info("Complete a quiz to generate PDF performance reports.")
-        else:
-            df_u_rep = pd.DataFrame(attempts)
-            ui.render_clean_table(
-                df_u_rep[["quiz_title", "score_percentage", "passed", "correct_answers", "total_questions", "points_earned", "completed_at"]]
-            )
-            latest = attempts[0]
-            pdf_bytes = pdf_exporter.generate_attempt_report_pdf(latest, user["username"])
-            st.download_button(
-                "Download Latest Attempt Report PDF",
-                data=pdf_bytes,
-                file_name=f"latest_report_{user['username']}.pdf",
-                mime="application/pdf",
-                type="primary",
-            )
-
-    elif picked == "My Profile":
-        with st.form("user_profile_form"):
-            st.markdown("<div class='clarvo-section-title'>Edit Profile Details</div>", unsafe_allow_html=True)
-            fname = st.text_input("Full Name", value=user.get("full_name", ""))
-            email = st.text_input("Email", value=user.get("email", ""))
-            avatar = st.text_input("Profile Picture URL", value=user.get("avatar_url", ""))
-            bio = st.text_area("Bio", value=user.get("bio", ""))
-            if st.form_submit_button("Save Profile", type="primary"):
-                ok, msg = db.update_user_profile(user["id"], fname, email, bio, avatar)
-                if ok:
-                    auth.refresh_current_user()
-                    st.success(msg)
-                else:
-                    st.error(msg)
-
-    elif picked == "Settings":
-        ui.render_activity_feed_card(
-            title="Workspace Configuration",
-            items=[
-                {
-                    "icon": "fa-solid fa-palette",
-                    "actor": "Ai Quiz Light Workspace",
-                    "action": "is active with soft off-white canvas and unified cards",
-                    "subtext": "Theme · Active",
-                }
-            ],
-            max_items=1,
-        )
-
-    ui.render_footer(_brand_name())
+    components.html(_compact_html(html_block), height=325)
 
 
-def render_admin_dashboard() -> None:
-    if not auth.is_admin():
-        st.error("Forbidden: Administrator access only.")
-        st.stop()
-
-    stats = db.get_platform_stats()
-    users_all = db.get_all_users()
-    quizzes_all = db.get_quizzes(include_private=True, include_unpublished=True, public_catalog_only=False)
-    attempts_all = db.get_all_attempts_admin(limit=300)
-
-    admin_nodes = [
-        {"key": "Overview", "fa_icon": "fa-solid fa-table-cells-large", "label": "Overview"},
-        {"key": "Explore Quizzes", "fa_icon": "fa-solid fa-magnifying-glass", "label": "Explore Quizzes", "live_ring": True},
-        {"key": "Live Analytics", "fa_icon": "fa-solid fa-tower-broadcast", "label": "Live Analytics"},
-        {
-            "key": "Audience",
-            "fa_icon": "fa-solid fa-user-group",
-            "label": "Audience",
-            "children": [
-                {"key": "Audience", "fa_icon": "fa-solid fa-users", "label": "Registered Users"},
-                {"key": "Manage Users", "fa_icon": "fa-solid fa-user-shield", "label": "Manage Users"},
-                {"key": "User Plans", "fa_icon": "fa-solid fa-credit-card", "label": "User Plans"},
-            ],
-        },
-        {
-            "key": "Quiz Library",
-            "fa_icon": "fa-solid fa-clapperboard",
-            "label": "Quiz Library",
-            "children": [
-                {"key": "Quiz Library", "fa_icon": "fa-solid fa-book-open", "label": "All Quizzes"},
-                {"key": "Create Quiz", "fa_icon": "fa-solid fa-wand-magic-sparkles", "label": "Create Quiz"},
-                {"key": "Quiz Categories", "fa_icon": "fa-solid fa-tags", "label": "Categories"},
-            ],
-        },
-        {
-            "key": "Campaigns",
-            "fa_icon": "fa-solid fa-crosshairs",
-            "label": "Campaigns",
-            "badge": len(quizzes_all),
-            "children": [
-                {"key": "Campaigns", "fa_icon": "fa-solid fa-link", "label": "Share Links"},
-                {"key": "Quiz Attempts", "fa_icon": "fa-solid fa-file-lines", "label": "Quiz Attempts"},
-            ],
-        },
-        {
-            "key": "Reports",
-            "fa_icon": "fa-solid fa-chart-column",
-            "label": "Reports",
-            "children": [
-                {"key": "Reports", "fa_icon": "fa-solid fa-chart-line", "label": "Analytics & CSV"},
-            ],
-        },
-        {
-            "key": "Settings",
-            "fa_icon": "fa-solid fa-gear",
-            "label": "Settings",
-            "children": [
-                {"key": "Groq AI Settings", "fa_icon": "fa-solid fa-bolt", "label": "Groq AI Settings"},
-                {"key": "Platform Settings", "fa_icon": "fa-solid fa-sliders", "label": "General Settings"},
-            ],
-        },
-        {"key": "Logout", "fa_icon": "fa-solid fa-right-from-bracket", "label": "Logout"},
-    ]
-
-    with st.sidebar:
-        ui.render_clarvo_sidebar_header("Ai Quiz", f"@{user['username']} · Admin Studio")
-        picked = ui.render_clarvo_tree_nav(
-            admin_nodes,
-            active_key=st.session_state["admin_section"],
-            key_prefix="a_nav",
-        )
-        ui.render_clarvo_goal_card("Attempt goal", stats["total_attempts"], 100, unit_suffix="runs")
-
-    if picked == "Logout":
-        auth.logout_session()
-        st.rerun()
-
-    if picked != st.session_state["admin_section"]:
-        st.session_state["admin_section"] = picked
-        st.rerun()
-
-    display_name = user.get("full_name") or user["username"]
-    ui.render_dashboard_header(
-        breadcrumb=f"Ai Quiz &rsaquo; {picked}",
-        title=f"Good afternoon, {display_name}" if picked == "Overview" else picked,
-        subtitle=f"{stats['total_users']} users &bull; {stats['total_quizzes']} quizzes &bull; {stats['total_attempts']} attempts recorded",
-        display_name=display_name,
-        role_label="Administrator",
-        avatar_url=user.get("avatar_url", ""),
-        badge_count=len(attempts_all),
-    )
-
-    search_query = _render_quick_search_bar(
-        placeholder="Search quizzes, users, or attempts...",
-        target_section_attr="admin_section",
-        target_section_name="Explore Quizzes",
-        key_name="a_top_search",
-    )
-
-    if picked == "Explore Quizzes":
-        f1, f2, f3 = st.columns([2, 1, 1])
-        with f1:
-            q_search = st.text_input("Search quizzes", value=search_query, placeholder="Title, topic, description...", key="a_exp_q")
-        with f2:
-            q_cat = st.selectbox("Category", ["All"] + db.get_category_names(), key="a_exp_cat")
-        with f3:
-            q_diff = st.selectbox("Difficulty", ["All", "Easy", "Medium", "Hard"], key="a_exp_diff")
-        filtered = db.get_quizzes(
-            search=q_search,
-            category=q_cat,
-            difficulty=q_diff,
-            include_private=True,
-            include_unpublished=True,
-            public_catalog_only=False,
-        )
-        _render_quiz_cards(filtered, "a_exp")
-
-    elif picked == "Overview":
-        c1, c2, c3, c4, c5 = st.columns(5)
-        with c1:
-            ui.render_metric_card("Total Users", str(stats["total_users"]), f"{stats['active_users']} active")
-        with c2:
-            ui.render_metric_card("Active Users", str(stats["active_users"]), "Live accounts")
-        with c3:
-            ui.render_metric_card("Total Quizzes", str(stats["total_quizzes"]), "Catalog items")
-        with c4:
-            ui.render_metric_card("Total Attempts", str(stats["total_attempts"]), "All-time runs")
-        with c5:
-            ui.render_metric_card("Avg Performance", f"{stats['average_score']}%", "Mean score")
-
-        g1, g2 = st.columns(2)
-        with g1:
-            groups_data, series_defs = _build_registration_growth_payload(users_all)
-            ui.render_registration_growth_card(
-                groups=groups_data,
-                series_meta=series_defs,
-                title="User Registration Growth",
-                subtitle="Account signups by period",
-                pill_label="Growth",
-            )
-
-        with g2:
-            perf_points = _build_performance_points(attempts_all)
-            ui.render_performance_area_card(
-                points=perf_points,
-                title="Quiz Performance Analytics",
-                subtitle="Average score trend across quizzes",
-                pill_label="Analytics",
-            )
-
-        r1, r2, r3 = st.columns(3)
-        with r1:
-            ui.render_activity_feed_card(
-                title="Latest Registered Users",
-                items=_build_latest_users_feed(users_all),
-                empty_text="No registered users yet.",
-            )
-
-        with r2:
-            ui.render_activity_feed_card(
-                title="Recently Completed Quizzes",
-                items=_build_completed_quizzes_feed(attempts_all),
-                empty_text="No completed quizzes yet.",
-            )
-
-        with r3:
-            ui.render_activity_feed_card(
-                title="Recently Created Quizzes",
-                items=_build_created_quizzes_feed(quizzes_all),
-                empty_text="No quizzes created yet.",
-            )
-
-    elif picked == "Live Analytics":
-        if attempts_all:
-            df_live = pd.DataFrame(attempts_all)
-            df_live["Date"] = df_live["completed_at"].str[:10]
-            l1, l2 = st.columns(2)
-            with l1:
-                daily_cnt = df_live.groupby("Date")["id"].count().tail(6)
-                groups_live = [{"label": str(k)[5:], "runs": int(v)} for k, v in daily_cnt.items()]
-                ui.render_registration_growth_card(
-                    groups=groups_live,
-                    series_meta=[{"key": "runs", "label": "Quiz Runs", "color": "#5445D6"}],
-                    title="Daily Quiz Participation",
-                    subtitle="Completed quiz runs per day",
-                    pill_label="Live",
-                )
-            with l2:
-                pass_by_q = (df_live.groupby("quiz_title")["passed"].mean() * 100).round(1)
-                pass_pts = [{"label": str(k), "value": float(v)} for k, v in pass_by_q.items()]
-                ui.render_performance_area_card(
-                    points=pass_pts,
-                    title="Pass Rate by Quiz",
-                    subtitle="Percentage of learners passing each quiz",
-                    pill_label="Pass Rate",
-                )
-
-            ui.render_activity_feed_card(
-                title="Live Attempt Stream",
-                items=_build_completed_quizzes_feed(attempts_all),
-                empty_text="No attempts yet.",
-                max_items=8,
-            )
-
-            ui.render_clean_table(
-                df_live[["id", "username", "quiz_title", "score_percentage", "passed", "points_earned", "completed_at"]].head(25)
-            )
-        else:
-            st.info("No live attempt activity recorded yet.")
-
-    elif picked in ("Audience", "Manage Users"):
-        q_aud = st.text_input("Filter users by username, email, or name", value=search_query)
-        filtered_users = [
-            u for u in users_all
-            if q_aud.strip().lower() in f"{u['username']} {u['email']} {u.get('full_name', '')}".lower()
-        ] or users_all
-
-        ui.render_clean_table(
-            pd.DataFrame(filtered_users)[["id", "username", "email", "full_name", "role", "is_active", "quizzes_completed", "total_points"]]
-        )
-        u_map = {f"{u['id']} — {u['username']} ({u['role']})": u for u in users_all}
-        sel_key = st.selectbox("Select User", list(u_map.keys()))
-        target = u_map[sel_key]
-
-        with st.form("admin_user_form"):
-            st.markdown("<div class='clarvo-section-title'>Manage Selected User</div>", unsafe_allow_html=True)
-            fname = st.text_input("Full Name", value=target["full_name"])
-            role = st.selectbox("Role", ["user", "admin"], index=0 if target["role"] == "user" else 1)
-            active = st.checkbox("Active", value=bool(target["is_active"]))
-            b1, b2 = st.columns(2)
-            with b1:
-                if st.form_submit_button("Save User", type="primary"):
-                    db.admin_update_user(target["id"], role, 1 if active else 0, fname)
-                    st.success("User updated.")
-                    st.rerun()
-            with b2:
-                if st.form_submit_button("Delete User"):
-                    if target["id"] == user["id"]:
-                        st.error("Cannot delete your own logged-in admin account.")
-                    else:
-                        db.admin_delete_user(target["id"])
-                        st.warning("User deleted.")
-                        st.rerun()
-
-    elif picked == "Quiz Library":
-        if not quizzes_all:
-            st.info("No quizzes exist yet.")
-            return
-
-        lib_filter = st.text_input("Filter library by title or category", value=search_query)
-        matching_quizzes = [
-            q for q in quizzes_all
-            if lib_filter.strip().lower() in f"{q['title']} {q['category']} {q['difficulty']}".lower()
-        ] or quizzes_all
-
-        q_map = {f"{q['id']} — {q['title']} [{q['visibility']} | {'Published' if q['is_published'] else 'Draft'}]": q for q in matching_quizzes}
-        sel_q = st.selectbox("Select Quiz to Edit", list(q_map.keys()))
-        full_q = db.get_quiz_with_questions_by_id(q_map[sel_q]["id"])
-        if not full_q:
-            return
-
-        share_url = ui.build_share_url(full_q["share_slug"])
-        with st.container(border=True):
-            st.markdown("<div class='clarvo-section-title'>Permanent Shareable Link</div>", unsafe_allow_html=True)
-            st.code(share_url, language="text")
-
-        with st.form("admin_edit_quiz_full"):
-            st.markdown("<div class='clarvo-section-title'>Edit Quiz & Questions</div>", unsafe_allow_html=True)
-            title = st.text_input("Title", value=full_q["title"])
-            desc = st.text_area("Description", value=full_q["description"])
-            c1, c2, c3, c4 = st.columns(4)
-            with c1:
-                cats = db.get_category_names()
-                cat = st.selectbox("Category", cats, index=cats.index(full_q["category"]) if full_q["category"] in cats else 0)
-            with c2:
-                diff = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"], index=["Easy", "Medium", "Hard"].index(full_q["difficulty"]))
-            with c3:
-                dur = st.number_input("Duration (seconds)", 30, 7200, int(full_q["time_limit_seconds"]))
-            with c4:
-                pass_pct = st.number_input("Passing %", 0.0, 100.0, float(full_q["passing_percentage"]))
-
-            v1, v2, v3 = st.columns(3)
-            with v1:
-                vis = st.selectbox("Visibility", ["Public", "Unlisted", "Private"], index=["Public", "Unlisted", "Private"].index(full_q["visibility"]))
-            with v2:
-                pub = st.checkbox("Published", value=bool(full_q["is_published"]))
-            with v3:
-                feat = st.checkbox("Featured", value=bool(full_q["is_featured"]))
-
-            st.markdown("#### Edit Questions & Answers")
-            edited_questions = []
-            for idx, q_item in enumerate(full_q["questions"]):
-                with st.expander(f"Question {idx + 1}: {q_item['question'][:60]}"):
-                    q_txt = st.text_input("Question Text", value=q_item["question"], key=f"eq_t_{full_q['id']}_{idx}")
-                    opts = [
-                        st.text_input(f"Option {o_i + 1}", value=q_item["options"][o_i], key=f"eq_o_{full_q['id']}_{idx}_{o_i}")
-                        for o_i in range(4)
-                    ]
-                    ans_idx = opts.index(q_item["answer"]) if q_item["answer"] in opts else 0
-                    ans_val = st.selectbox("Correct Answer", opts, index=min(ans_idx, 3), key=f"eq_a_{full_q['id']}_{idx}")
-                    exp_val = st.text_input("Explanation", value=q_item.get("explanation", ""), key=f"eq_e_{full_q['id']}_{idx}")
-                    edited_questions.append({"question": q_txt, "options": opts, "answer": ans_val, "explanation": exp_val})
-
-            s1, s2 = st.columns(2)
-            with s1:
-                if st.form_submit_button("Save Quiz Changes", type="primary"):
-                    db.update_quiz_full(
-                        quiz_id=full_q["id"],
-                        title=title,
-                        description=desc,
-                        category=cat,
-                        difficulty=diff,
-                        time_limit_seconds=int(dur),
-                        passing_percentage=float(pass_pct),
-                        visibility=vis,
-                        is_published=1 if pub else 0,
-                        is_featured=1 if feat else 0,
-                        questions=edited_questions,
-                    )
-                    st.success("Quiz updated with share link preserved.")
-                    st.rerun()
-            with s2:
-                if st.form_submit_button("Delete Quiz"):
-                    db.delete_quiz(full_q["id"])
-                    st.warning("Quiz deleted.")
-                    st.rerun()
-
-    elif picked == "Create Quiz":
-        with st.form("admin_create_ai_quiz"):
-            st.markdown("<div class='clarvo-section-title'>Create New AI Quiz</div>", unsafe_allow_html=True)
-            topic = st.text_input("Quiz Topic", placeholder="e.g., Cloud Architecture, Operating Systems, Biology")
-            desc = st.text_input("Description (optional)", placeholder="Short quiz overview")
-            c1, c2, c3, c4 = st.columns(4)
-            with c1:
-                count = st.slider("Questions", 1, 15, 5)
-            with c2:
-                diff = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"], index=1)
-            with c3:
-                cat = st.selectbox("Category", db.get_category_names() or ["General Knowledge"])
-            with c4:
-                vis = st.selectbox("Visibility", ["Public", "Unlisted", "Private"])
-            t1, t2, t3 = st.columns(3)
-            with t1:
-                dur_s = st.number_input("Duration (seconds)", 30, 7200, int(db.get_setting("default_time_limit", "300")))
-            with t2:
-                pass_p = st.number_input("Passing %", 0.0, 100.0, float(db.get_setting("default_passing_score", "60")))
-            with t3:
-                pub_now = st.checkbox("Publish Immediately", value=True)
-
-            if st.form_submit_button("Generate & Save Quiz", type="primary"):
-                if not topic.strip():
-                    st.warning("Enter a topic.")
-                else:
-                    with st.spinner("Generating via Groq AI..."):
-                        try:
-                            qs = quiz_engine.generate_ai_quiz(topic.strip(), count, diff)
-                            _, slug = db.save_quiz_to_db(
-                                title=f"{topic.strip().title()} Quiz",
-                                description=desc.strip() or f"{diff} quiz covering {topic.strip()}.",
-                                category=cat,
-                                difficulty=diff,
-                                time_limit_seconds=int(dur_s),
-                                questions=qs,
-                                created_by=user["id"],
-                                passing_percentage=float(pass_p),
-                                visibility=vis,
-                                is_published=1 if pub_now else 0,
-                            )
-                            st.success(f"Quiz saved! Shareable URL: `{ui.build_share_url(slug)}`")
-                        except Exception as exc:
-                            st.error(str(exc))
-
-    elif picked == "Quiz Categories":
-        cats_det = db.get_categories_detailed()
-        if cats_det:
-            cat_feed = [
-                {
-                    "icon": "fa-solid fa-tag",
-                    "actor": c["name"],
-                    "action": f"— {c.get('description') or 'Quiz category'}",
-                    "subtext": f"{c['quiz_count']} quizzes in category",
-                }
-                for c in cats_det
-            ]
-            ui.render_activity_feed_card(title="Categories Overview", items=cat_feed, empty_text="No categories yet.", max_items=max(1, len(cat_feed)))
-        with st.form("add_cat_form"):
-            st.markdown("<div class='clarvo-section-title'>Add New Category</div>", unsafe_allow_html=True)
-            cname = st.text_input("New Category Name")
-            cdesc = st.text_input("Description")
-            if st.form_submit_button("Add Category", type="primary"):
-                ok, msg = db.add_category(cname, cdesc)
-                if ok:
-                    st.success(msg)
-                    st.rerun()
-                else:
-                    st.error(msg)
-
-    elif picked == "Campaigns":
-        camp_feed = [
-            {
-                "icon": "fa-solid fa-link",
-                "actor": qz["title"],
-                "action": f"({qz['visibility']} · {'Published' if qz['is_published'] else 'Draft'})",
-                "subtext": ui.build_share_url(qz["share_slug"]),
-            }
-            for qz in quizzes_all
+def render_performance_area_card(
+    points: list[dict],
+    title: str = "Quiz Performance Analytics",
+    subtitle: str = "Average score trend across quizzes",
+    pill_label: str = "Analytics",
+    unit_suffix: str = "%",
+) -> None:
+    if not points:
+        points = [
+            {"label": "Point 1", "value": 0.0},
+            {"label": "Point 2", "value": 0.0},
+            {"label": "Point 3", "value": 0.0},
         ]
-        ui.render_activity_feed_card(title="Active Share Links", items=camp_feed, empty_text="No quizzes available.", max_items=max(1, len(camp_feed)))
-        for qz in quizzes_all:
-            link = ui.build_share_url(qz["share_slug"])
-            with st.expander(f"Copy Link — {qz['title']}"):
-                st.code(link, language="text")
 
-    elif picked == "User Plans":
-        p1, p2 = st.columns(2)
-        with p1:
-            ui.render_metric_card("Standard Learner Plan", "Active", "Quizzes, history & leaderboard")
-        with p2:
-            ui.render_metric_card("Administrator Plan", "Full Access", "Groq AI, campaigns & user controls")
-        ui.render_clean_table(
-            pd.DataFrame(users_all)[["id", "username", "role", "is_active", "quizzes_completed", "total_points"]]
+    if len(points) == 1:
+        points = [{"label": "Start", "value": points[0]["value"]}, points[0]]
+
+    max_v = max(float(p.get("value", 0) or 0) for p in points)
+    if unit_suffix == "%":
+        y_max = 50.0 if (0 < max_v <= 50) else 100.0
+    else:
+        y_max = max(4.0, float(((int(max_v) + 3) // 4) * 4))
+
+    y_ticks = [y_max, y_max * 0.75, y_max * 0.5, y_max * 0.25, 0.0]
+
+    def _fmt_y(val: float) -> str:
+        if float(val).is_integer():
+            return f"{int(val)}{unit_suffix}"
+        return f"{val:.0f}{unit_suffix}"
+
+    svg_w = 680
+    svg_h = 185
+    pad_l = 44
+    pad_r = 16
+    pad_t = 14
+    pad_b = 26
+    plot_w = svg_w - pad_l - pad_r
+    plot_h = svg_h - pad_t - pad_b
+
+    coords = []
+    n_pts = len(points)
+    for idx, p in enumerate(points):
+        val = max(0.0, min(y_max, float(p.get("value", 0) or 0)))
+        x = pad_l + (plot_w * (idx / max(1, n_pts - 1)))
+        y = pad_t + plot_h - ((val / max(1.0, y_max)) * plot_h)
+        coords.append((x, y, str(p.get("label", "")), val))
+
+    def _build_smooth_path(pts: list[tuple[float, float, str, float]]) -> str:
+        if len(pts) == 2:
+            x0, y0, _, _ = pts[0]
+            x1, y1, _, _ = pts[1]
+            cx = (x0 + x1) / 2.0
+            return f"M {x0:.1f} {y0:.1f} C {cx:.1f} {y0:.1f}, {cx:.1f} {y1:.1f}, {x1:.1f} {y1:.1f}"
+        d = [f"M {pts[0][0]:.1f} {pts[0][1]:.1f}"]
+        for i in range(len(pts) - 1):
+            p0 = pts[max(0, i - 1)]
+            p1 = pts[i]
+            p2 = pts[i + 1]
+            p3 = pts[min(len(pts) - 1, i + 2)]
+            cp1x = p1[0] + (p2[0] - p0[0]) / 6.0
+            cp1y = p1[1] + (p2[1] - p0[1]) / 6.0
+            cp2x = p2[0] - (p3[0] - p1[0]) / 6.0
+            cp2y = p2[1] - (p3[1] - p1[1]) / 6.0
+            d.append(f"C {cp1x:.1f} {cp1y:.1f}, {cp2x:.1f} {cp2y:.1f}, {p2[0]:.1f} {p2[1]:.1f}")
+        return " ".join(d)
+
+    line_d = _build_smooth_path(coords)
+    base_y = pad_t + plot_h
+    area_d = f"{line_d} L {coords[-1][0]:.1f} {base_y:.1f} L {coords[0][0]:.1f} {base_y:.1f} Z"
+
+    grid_svg = []
+    for tick in y_ticks:
+        ty = pad_t + plot_h - ((tick / max(1.0, y_max)) * plot_h)
+        grid_svg.append(
+            f'<line x1="{pad_l}" y1="{ty:.1f}" x2="{svg_w - pad_r}" y2="{ty:.1f}" stroke="#F1EFF9" stroke-width="1" />'
+            f'<text x="{pad_l - 8}" y="{ty + 3.5:.1f}" text-anchor="end" fill="#8E8CA6" font-size="10.5" font-weight="500">{_fmt_y(tick)}</text>'
         )
 
-    elif picked == "Quiz Attempts":
-        if attempts_all:
-            ui.render_clean_table(
-                pd.DataFrame(attempts_all)[
-                    ["id", "username", "quiz_title", "score_percentage", "passed", "correct_answers", "total_questions", "points_earned", "time_taken_seconds", "completed_at"]
-                ]
-            )
-        else:
-            st.info("No attempts recorded yet.")
+    step = max(1, (n_pts + 5) // 6)
+    x_labels_svg = []
+    for idx in range(0, n_pts, step):
+        x, _, lbl, _ = coords[idx]
+        short_lbl = lbl[:12] + ("…" if len(lbl) > 12 else "")
+        x_labels_svg.append(
+            f'<text x="{x:.1f}" y="{svg_h - 6}" text-anchor="middle" fill="#6E6C88" font-size="10.5" font-weight="500">{short_lbl}</text>'
+        )
+    if (n_pts - 1) % step != 0:
+        x_last, _, lbl_last, _ = coords[-1]
+        short_last = lbl_last[:12] + ("…" if len(lbl_last) > 12 else "")
+        x_labels_svg.append(
+            f'<text x="{x_last:.1f}" y="{svg_h - 6}" text-anchor="middle" fill="#6E6C88" font-size="10.5" font-weight="500">{short_last}</text>'
+        )
 
-    elif picked == "Reports":
-        if attempts_all:
-            df_r = pd.DataFrame(attempts_all)
-            ui.render_metric_card("Overall Pass Rate", f"{df_r['passed'].mean() * 100:.1f}%", f"{len(df_r)} total attempts")
-            q_counts = df_r.groupby("quiz_title")["id"].count()
-            groups_rep = [{"label": str(k)[:10], "attempts": int(v)} for k, v in q_counts.items()]
-            ui.render_registration_growth_card(
-                groups=groups_rep,
-                series_meta=[{"key": "attempts", "label": "Attempts", "color": "#5445D6"}],
-                title="Attempts by Quiz",
-                subtitle="Total submissions across quiz catalog",
-                pill_label="Report",
-            )
-            st.download_button(
-                "Export Attempts CSV",
-                data=df_r.drop(columns=["answers_snapshot_json"]).to_csv(index=False),
-                file_name="quiz_attempts_report.csv",
-                mime="text/csv",
-                type="primary",
-            )
-        else:
-            st.info("No attempt data available for reporting.")
+    html_block = f"""
+    <div style="
+        background:#FFFFFF;
+        border:1px solid #E6E4F2;
+        border-radius:20px;
+        padding:20px 22px 16px 22px;
+        box-shadow:0 8px 24px rgba(18,17,39,0.04);
+        font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+        margin-bottom:4px;
+    ">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;">
+            <div>
+                <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.25;">{title}</div>
+                <div style="font-size:12.5px;color:#8E8CA6;margin-top:3px;">{subtitle}</div>
+            </div>
+            <div style="
+                background:#FFFFFF;
+                border:1px solid #E6E4F2;
+                border-radius:11px;
+                padding:5px 12px;
+                font-size:12px;
+                font-weight:600;
+                color:#121127;
+                box-shadow:0 2px 6px rgba(18,17,39,0.03);
+                white-space:nowrap;
+            ">{pill_label}</div>
+        </div>
 
-    elif picked == "Groq AI Settings":
-        cfg = db.get_groq_settings()
-        st.info(f"Stored Key Status: `{quiz_engine.mask_api_key(cfg.get('api_key', ''))}` (Never exposed to regular users)")
+        <svg viewBox="0 0 {svg_w} {svg_h}" style="width:100%;height:220px;display:block;overflow:visible;">
+            <defs>
+                <linearGradient id="clarvoStrokeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#1E1B3A" />
+                    <stop offset="52%" stop-color="#5445D6" />
+                    <stop offset="100%" stop-color="#2EC4B6" />
+                </linearGradient>
+                <linearGradient id="clarvoAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#6C63FF" stop-opacity="0.22" />
+                    <stop offset="65%" stop-color="#A5E8E0" stop-opacity="0.14" />
+                    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0" />
+                </linearGradient>
+            </defs>
+            {''.join(grid_svg)}
+            <path d="{area_d}" fill="url(#clarvoAreaGrad)" />
+            <path d="{line_d}" fill="none" stroke="url(#clarvoStrokeGrad)" stroke-width="2.6" stroke-linecap="round" />
+            {''.join(x_labels_svg)}
+        </svg>
+    </div>
+    """
 
-        with st.form("groq_settings_form"):
-            st.markdown("<div class='clarvo-section-title'>Groq Model & API Configuration</div>", unsafe_allow_html=True)
-            new_key = st.text_input(
-                "Groq API Key (leave unchanged to keep current key, or enter new key)",
-                value=cfg.get("api_key", ""),
-                type="password",
-            )
-            models = quiz_engine.FREE_GROQ_MODELS
-            cur_model = cfg.get("model", models[0])
-            sel_model = st.selectbox("Model Selection", models, index=models.index(cur_model) if cur_model in models else 0)
-            temp = st.slider("Temperature", 0.0, 1.5, float(cfg.get("temperature", 0.4)), 0.1)
-            max_tok = st.number_input("Maximum Tokens", 256, 8192, int(cfg.get("max_tokens", 2048)), 128)
-            sys_p = st.text_area("AI Instructions / System Prompt", value=cfg.get("system_prompt", ""), height=100)
-
-            s_col, t_col = st.columns(2)
-            with s_col:
-                save_btn = st.form_submit_button("Save Settings", type="primary")
-            with t_col:
-                test_btn = st.form_submit_button("Test API Connection")
-
-        if save_btn:
-            db.save_groq_settings(new_key, sel_model, temp, int(max_tok), sys_p)
-            st.success("Groq AI settings saved to database.")
-            st.rerun()
-
-        if test_btn:
-            with st.spinner("Testing Groq API connection..."):
-                ok, msg = quiz_engine.test_groq_connection(new_key, sel_model)
-                if ok:
-                    st.success(msg)
-                else:
-                    st.error(msg)
-
-    elif picked == "Platform Settings":
-        with st.form("gen_settings_form"):
-            st.markdown("<div class='clarvo-section-title'>General Platform Rules</div>", unsafe_allow_html=True)
-            pname = st.text_input("Platform Name", value=_brand_name())
-            base_url = st.text_input("Public Base URL (optional, e.g. https://yourapp.streamlit.app)", value=st.session_state.get("public_base_url", ""))
-            def_tl = st.number_input("Default Quiz Timer (seconds)", 30, 7200, int(db.get_setting("default_time_limit", "300")))
-            def_pass = st.number_input("Default Passing Score (%)", 0, 100, int(db.get_setting("default_passing_score", "60")))
-            pts_c = st.number_input("Points per Correct Answer", 10, 1000, int(db.get_setting("points_per_correct", "100")))
-            spd_b = st.number_input("Max Speed Bonus", 0, 500, int(db.get_setting("speed_bonus_max", "50")))
-            reg_on = st.checkbox("Allow Public Registration", value=db.get_setting("allow_public_registration", "1") == "1")
-            if st.form_submit_button("Save General Settings", type="primary"):
-                db.set_setting("platform_name", pname)
-                db.set_setting("default_time_limit", str(def_tl))
-                db.set_setting("default_passing_score", str(def_pass))
-                db.set_setting("points_per_correct", str(pts_c))
-                db.set_setting("speed_bonus_max", str(spd_b))
-                db.set_setting("allow_public_registration", "1" if reg_on else "0")
-                st.session_state["public_base_url"] = base_url.strip()
-                st.success("General settings saved.")
-
-    ui.render_footer(_brand_name())
+    components.html(_compact_html(html_block), height=305)
 
 
-pending_slug = st.session_state.get("pending_quiz_slug")
+def render_dashboard_header(
+    breadcrumb: str,
+    title: str,
+    subtitle: str,
+    display_name: str,
+    role_label: str,
+    avatar_url: str = "",
+    badge_count: int = 0,
+) -> None:
+    avatar_src = build_avatar_data_uri(display_name, avatar_url)
+    notif_text = f"{badge_count} alerts" if badge_count else "Up to date"
+    st.markdown(
+        _compact_html(
+            f"""
+            <div class="clarvo-header-banner">
+                <div class="clarvo-breadcrumb">{breadcrumb}</div>
+                <div class="clarvo-header-top">
+                    <div>
+                        <h1 style="margin:0 0 0.25rem 0;color:#121127;font-size:1.55rem;">{title}</h1>
+                        <p style="margin:0;color:#6E6C88;font-size:0.9rem;">{subtitle}</p>
+                    </div>
+                    <div class="clarvo-user-pill">
+                        <img class="clarvo-avatar-img" src="{avatar_src}" alt="Profile avatar" />
+                        <div>
+                            <div style="font-size:0.84rem;font-weight:700;color:#121127;line-height:1.15;">{display_name}</div>
+                            <div style="font-size:0.71rem;color:#8E8CA6;">{role_label} &bull; <i class="fa-regular fa-bell"></i> {notif_text}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
 
-if pending_slug and not st.session_state.get("active_quiz"):
-    render_shared_quiz_gate(pending_slug)
-elif not user:
-    render_auth_screen()
-elif st.session_state.get("active_quiz"):
-    render_active_quiz_runner()
-elif user["role"] == "admin":
-    render_admin_dashboard()
-else:
-    render_user_dashboard()
+
+def render_metric_card(label: str, value: str, subtext: str = "") -> None:
+    sub_html = f"<div class='clarvo-metric-sub'>{subtext}</div>" if subtext else ""
+    st.markdown(
+        _compact_html(
+            f"""
+            <div class="clarvo-card">
+                <div class="clarvo-metric-label">{label}</div>
+                <div class="clarvo-metric-val">{value}</div>
+                {sub_html}
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def difficulty_badge(difficulty: str) -> str:
+    cls = {"Easy": "diff-easy", "Medium": "diff-medium", "Hard": "diff-hard"}.get(difficulty, "diff-medium")
+    return f"<span class='diff-badge {cls}'>{difficulty}</span>"
+
+
+def render_live_timer(remaining_seconds: int, total_seconds: int) -> None:
+    components.html(
+        f"""<div id="clarvo-timer" style="font-family:Inter,system-ui,-apple-system,sans-serif;background:#FFFFFF;border:1px solid #E6E4F2;border-radius:20px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;color:#121127;box-shadow:0 8px 24px rgba(18,17,39,0.04);"><div><div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#8E8CA6;font-weight:700;">Countdown Timer</div><div id="clock" style="font-size:24px;font-weight:800;color:#5445D6;">--:--</div></div><div id="warn" style="font-size:13px;font-weight:500;color:#4B4963;">Quiz auto-submits when time reaches 00:00</div></div><script>let rem={max(0,int(remaining_seconds))};const total={max(1,int(total_seconds))};const clockEl=document.getElementById("clock");const warnEl=document.getElementById("warn");const boxEl=document.getElementById("clarvo-timer");function fmt(s){{const m=Math.floor(s/60);const sec=s%60;return String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");}}function tick(){{clockEl.textContent=fmt(rem);if(rem<=30&&rem>0){{clockEl.style.color="#DC2626";boxEl.style.borderColor="#FCA5A5";warnEl.style.color="#DC2626";warnEl.textContent="Warning: Under 30 seconds remaining!";}}else if(rem<=Math.floor(total*0.25)&&rem>0){{clockEl.style.color="#D97706";warnEl.style.color="#B45309";warnEl.textContent="Time is running low!";}}if(rem<=0){{clockEl.textContent="00:00";warnEl.textContent="Time expired — auto-submitting...";const btns=window.parent.document.querySelectorAll("button");for(const b of btns){{if(b.innerText&&b.innerText.includes("Submit Quiz")){{b.click();break;}}}}return;}}rem-=1;setTimeout(tick,1000);}}tick();</script>""",
+        height=88,
+    )
+
+
+def build_share_url(slug: str) -> str:
+    base = st.session_state.get("public_base_url") or ""
+    if base:
+        return f"{base.rstrip('/')}/?quiz={slug}"
+    return f"?quiz={slug}"
+
+
+def render_footer(platform_name: str = "Ai Quiz") -> None:
+    clean_name = platform_name if platform_name and "coralquiz" not in platform_name.lower() else "Ai Quiz"
+    st.markdown(
+        _compact_html(
+            f"""
+            <div class="clarvo-footer">
+                <strong>{clean_name}</strong> &bull; AI Quiz Management System &bull; Ai Quiz Light Workspace
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )

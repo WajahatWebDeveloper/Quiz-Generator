@@ -321,35 +321,45 @@ def render_active_quiz_runner() -> None:
         ui.render_live_timer(remaining, time_limit)
 
     questions = quiz.get("questions", [])
-    answers: dict[int, str] = {}
     nonce = st.session_state.get("quiz_nonce") or "run"
+    answers_map_key = f"quiz_answers_{nonce}"
+    st.session_state.setdefault(answers_map_key, {})
+    answers: dict[int, Optional[str]] = st.session_state[answers_map_key]
 
     for idx, q in enumerate(questions):
-        radio_key = f"ans_{nonce}_{idx}"
-        current_sel = st.session_state.get(radio_key)
+        q_options = [str(o) for o in (q.get("options") or [])]
+        current_sel = answers.get(idx)
 
         ui.render_question_option_card(
             q_number=idx + 1,
             total_questions=len(questions),
-            question_text=q["question"],
-            options=q["options"],
+            question_text=q.get("question", ""),
+            options=q_options,
             selected_value=current_sel,
         )
 
-        answers[idx] = st.radio(
-            f"Select answer for Question {idx + 1}",
-            options=q["options"],
-            index=None,
-            key=radio_key,
-            label_visibility="collapsed",
-        )
+        sel_col, clear_col = st.columns([5, 1])
+        with sel_col:
+            picked_opt = st.selectbox(
+                f"Answer for Question {idx + 1}",
+                options=[""] + q_options,
+                index=([""] + q_options).index(current_sel) if current_sel in q_options else 0,
+                format_func=lambda x: "Choose your answer..." if x == "" else x,
+                key=f"ans_pick_{nonce}_{idx}",
+                label_visibility="collapsed",
+            )
+            answers[idx] = picked_opt if picked_opt else None
+        with clear_col:
+            if current_sel is not None and st.button("Clear", key=f"clr_{nonce}_{idx}", type="secondary", use_container_width=True):
+                answers[idx] = None
+                st.rerun()
 
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
     c_sub, c_exit = st.columns([2, 1])
     with c_sub:
         submitted = st.button("Submit Quiz", type="primary", use_container_width=True)
     with c_exit:
-        if st.button("Exit Quiz", use_container_width=True):
+        if st.button("Exit Quiz", type="secondary", use_container_width=True):
             st.session_state["active_quiz"] = None
             st.session_state["last_result"] = None
             st.query_params.clear()

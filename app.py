@@ -342,7 +342,6 @@ def render_active_quiz_runner() -> None:
         st.query_params.pop("ans_q", None)
         st.query_params.pop("ans_o", None)
         st.query_params.pop("ans_n", None)
-        st.rerun()
 
     for idx, q in enumerate(questions):
         q_options = [str(o) for o in (q.get("options") or [])]

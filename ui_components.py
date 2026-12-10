@@ -1,5 +1,6 @@
 from datetime import datetime
 import html as _html
+import math
 from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
@@ -110,6 +111,28 @@ def inject_clarvo_light_theme() -> None:
     }
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
         color: #8E8CA6 !important;
+    }
+    [data-testid="stToast"],
+    [data-testid="stToast"] > div,
+    div[data-baseweb="toast"] {
+        background-color: #FFFFFF !important;
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+        border: 1px solid #D6D1F5 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 12px 28px rgba(18, 17, 39, 0.12) !important;
+    }
+    [data-testid="stToast"] *,
+    div[data-baseweb="toast"] * {
+        color: #121127 !important;
+        -webkit-text-fill-color: #121127 !important;
+    }
+    [data-testid="stToast"] button,
+    div[data-baseweb="toast"] button {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: #6E6C88 !important;
     }
     code, pre, pre code, [data-testid="stCode"], [data-testid="stCode"] > div, [data-testid="stCodeBlock"], [data-testid="stCodeBlock"] > div {
         background-color: #F8F7FC !important;
@@ -648,7 +671,7 @@ def inject_clarvo_light_theme() -> None:
     st.markdown(_compact_html(raw_css), unsafe_allow_html=True)
 
     components.html(
-        """<script>(function(){const doc=window.parent.document;const styleId="clarvo-light-grid-patch";if(!doc.getElementById(styleId)){const s=doc.createElement("style");s.id=styleId;s.textContent='[data-testid="stDataFrame"],[data-testid="stDataFrame"]>div,[data-testid="stDataFrame"] iframe{background-color:#FFFFFF!important;color:#121127!important;border-color:#E6E4F2!important;}[data-baseweb="popover"],[data-baseweb="popover"]>div,[data-baseweb="menu"],ul[role="listbox"],li[role="option"]{background-color:#FFFFFF!important;color:#121127!important;-webkit-text-fill-color:#121127!important;}li[role="option"]:hover,li[role="option"][aria-selected="true"]{background-color:#EFECFB!important;color:#5445D6!important;-webkit-text-fill-color:#5445D6!important;}';doc.head.appendChild(s);}})();</script>""",
+        """<script>(function(){const doc=window.parent.document;const styleId="clarvo-light-grid-patch";if(!doc.getElementById(styleId)){const s=doc.createElement("style");s.id=styleId;s.textContent='[data-testid="stToast"],[data-testid="stToast"]>div,div[data-baseweb="toast"]{background-color:#FFFFFF!important;color:#121127!important;-webkit-text-fill-color:#121127!important;border:1px solid #D6D1F5!important;border-radius:16px!important;box-shadow:0 12px 28px rgba(18,17,39,0.12)!important;}[data-testid="stToast"] *,div[data-baseweb="toast"] *{color:#121127!important;-webkit-text-fill-color:#121127!important;}[data-testid="stDataFrame"],[data-testid="stDataFrame"]>div,[data-testid="stDataFrame"] iframe{background-color:#FFFFFF!important;color:#121127!important;border-color:#E6E4F2!important;}[data-baseweb="popover"],[data-baseweb="popover"]>div,[data-baseweb="menu"],ul[role="listbox"],li[role="option"]{background-color:#FFFFFF!important;color:#121127!important;-webkit-text-fill-color:#121127!important;}li[role="option"]:hover,li[role="option"][aria-selected="true"]{background-color:#EFECFB!important;color:#5445D6!important;-webkit-text-fill-color:#5445D6!important;}';doc.head.appendChild(s);}})();</script>""",
         height=0,
     )
 
@@ -995,33 +1018,40 @@ def render_activity_feed_card(
     visible_items = list(items or [])[:safe_max]
 
     if not visible_items:
-        rows_html = f'<div style="padding:18px 0;font-size:13px;color:#8E8CA6;">{empty_text}</div>'
+        rows_html = f'<div style="padding:18px 0;font-size:13px;color:#8E8CA6;">{_html.escape(str(empty_text))}</div>'
         computed_h = int(height_px) if height_px is not None else 170
     else:
         rendered_rows = []
-        estimated_total_h = 84
+        estimated_total_h = 74
 
         for idx, item in enumerate(visible_items):
-            actor = str((item or {}).get("actor", "Item"))
-            action = str((item or {}).get("action", ""))
+            actor_raw = str((item or {}).get("actor", "Item"))
+            action_raw = str((item or {}).get("action", ""))
             custom_sub = str((item or {}).get("subtext", "")).strip()
-            stamp = custom_sub if custom_sub else _format_relative_stamp(str((item or {}).get("timestamp", "")))
+            stamp_raw = custom_sub if custom_sub else _format_relative_stamp(str((item or {}).get("timestamp", "")))
             icon_cls = str((item or {}).get("icon") or default_icon or "").strip()
             bg_col, fg_col = palette[idx % len(palette)]
             border_css = "border-bottom:1px solid #F1EFF9;" if idx < len(visible_items) - 1 else ""
 
-            if icon_cls:
-                badge_inner = f'<i class="{icon_cls}" style="font-size:14px;color:{fg_col};"></i>'
-            else:
-                badge_inner = _initials_badge_text(actor)
+            actor_esc = _html.escape(actor_raw)
+            action_esc = _html.escape(action_raw)
+            stamp_esc = _html.escape(stamp_raw)
 
-            combined_len = len(actor) + len(action) + len(stamp)
-            row_h = 72 + (max(0, (combined_len - 85) // 75) * 20)
+            if icon_cls:
+                badge_inner = f'<i class="{_html.escape(icon_cls)}" style="font-size:14px;color:{fg_col};"></i>'
+            else:
+                badge_inner = _html.escape(_initials_badge_text(actor_raw))
+
+            main_line_len = len(actor_raw) + len(action_raw)
+            sub_line_len = len(stamp_raw)
+            main_lines = max(1, math.ceil(main_line_len / 115.0))
+            sub_lines = max(1, math.ceil(sub_line_len / 130.0))
+            row_h = 34 + (main_lines * 21) + (sub_lines * 17)
             estimated_total_h += row_h
 
             rendered_rows.append(
                 f"""
-                <div style="display:flex;align-items:flex-start;gap:14px;padding:13px 0;width:100%;box-sizing:border-box;{border_css}">
+                <div style="display:flex;flex-direction:row;align-items:flex-start;justify-content:flex-start;gap:14px;padding:13px 0;width:100%;max-width:100%;box-sizing:border-box;{border_css}">
                     <div style="
                         width:36px;
                         height:36px;
@@ -1037,21 +1067,21 @@ def render_activity_feed_card(
                         margin-top:2px;
                         letter-spacing:0.02em;
                     ">{badge_inner}</div>
-                    <div style="min-width:0;flex:1;">
-                        <div style="font-size:13.5px;line-height:1.45;color:#121127;word-break:break-word;overflow-wrap:anywhere;">
-                            <span style="font-weight:700;color:#121127;">{actor}</span>
-                            <span style="font-weight:400;color:#4B4963;"> {action}</span>
+                    <div style="flex:1 1 auto;min-width:0;max-width:100%;">
+                        <div style="font-size:13.5px;line-height:1.45;color:#121127;white-space:normal;word-break:normal;overflow-wrap:break-word;">
+                            <span style="font-weight:700;color:#121127;">{actor_esc}</span>
+                            <span style="font-weight:400;color:#4B4963;"> {action_esc}</span>
                         </div>
-                        <div style="font-size:12px;color:#8E8CA6;margin-top:4px;line-height:1.35;word-break:break-word;">{stamp}</div>
+                        <div style="font-size:12px;color:#8E8CA6;margin-top:4px;line-height:1.35;white-space:normal;word-break:normal;overflow-wrap:break-word;">{stamp_esc}</div>
                     </div>
                 </div>
                 """
             )
         rows_html = "".join(rendered_rows)
         if height_px is not None:
-            computed_h = int(height_px)
+            computed_h = max(int(height_px), estimated_total_h + 24)
         else:
-            computed_h = max(240, estimated_total_h + 36)
+            computed_h = max(210, estimated_total_h + 32)
 
     html_block = f"""
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
@@ -1063,11 +1093,12 @@ def render_activity_feed_card(
         box-shadow:0 8px 24px rgba(18,17,39,0.04);
         font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
         width:100%;
+        max-width:100%;
         box-sizing:border-box;
         margin-bottom:8px;
     ">
-        <div style="font-size:16px;font-weight:700;color:#121127;margin-bottom:8px;line-height:1.3;">{title}</div>
-        {rows_html}
+        <div style="font-size:16px;font-weight:700;color:#121127;margin-bottom:8px;line-height:1.3;width:100%;">{_html.escape(str(title))}</div>
+        <div style="display:flex;flex-direction:column;width:100%;">{rows_html}</div>
     </div>
     """
 

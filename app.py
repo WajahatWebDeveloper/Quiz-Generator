@@ -326,28 +326,30 @@ def render_active_quiz_runner() -> None:
 
     for idx, q in enumerate(questions):
         radio_key = f"ans_{nonce}_{idx}"
-        q_options = [str(o) for o in (q.get("options") or [])]
+        current_sel = st.session_state.get(radio_key)
 
-        ui.render_question_header_card(
+        ui.render_question_option_card(
             q_number=idx + 1,
             total_questions=len(questions),
-            question_text=q.get("question", ""),
+            question_text=q["question"],
+            options=q["options"],
+            selected_value=current_sel,
         )
 
         answers[idx] = st.radio(
             f"Select answer for Question {idx + 1}",
-            options=q_options,
+            options=q["options"],
             index=None,
             key=radio_key,
             label_visibility="collapsed",
         )
 
-    st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     c_sub, c_exit = st.columns([2, 1])
     with c_sub:
         submitted = st.button("Submit Quiz", type="primary", use_container_width=True)
     with c_exit:
-        if st.button("Exit Quiz", type="secondary", use_container_width=True):
+        if st.button("Exit Quiz", use_container_width=True):
             st.session_state["active_quiz"] = None
             st.session_state["last_result"] = None
             st.query_params.clear()

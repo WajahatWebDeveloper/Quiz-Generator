@@ -842,32 +842,50 @@ def render_question_option_card(
         safe_opt = _html.escape(opt)
         border_css = "border-bottom:1px solid #F1EFF9;" if idx < len(safe_opts) - 1 else ""
 
-        checked_display = "flex" if is_sel else "none"
-        circle_bg = "#141229" if is_sel else "#FFFFFF"
-        circle_border = "2px solid #141229" if is_sel else "1.8px solid #D4D2E3"
-        label_weight = "700" if is_sel else "500"
-        label_color = "#121127" if is_sel else "#2B2942"
+        if is_sel:
+            circle_html = """
+            <div class="quiz-opt-circle" style="
+                width:22px;height:22px;border-radius:50%;
+                background:#141229;border:2px solid #141229;
+                display:flex;align-items:center;justify-content:center;
+                flex-shrink:0;margin-top:1px;
+            ">
+                <i class="fa-solid fa-check quiz-opt-check" style="font-size:10px;color:#FFFFFF;display:flex;"></i>
+            </div>
+            """
+            label_weight = "700"
+            label_color = "#121127"
+            sel_attr = "1"
+        else:
+            circle_html = """
+            <div class="quiz-opt-circle" style="
+                width:22px;height:22px;border-radius:50%;
+                background:#FFFFFF;border:1.8px solid #D4D2E3;
+                display:flex;align-items:center;justify-content:center;
+                flex-shrink:0;margin-top:1px;
+            ">
+                <i class="fa-solid fa-check quiz-opt-check" style="font-size:10px;color:#FFFFFF;display:none;"></i>
+            </div>
+            """
+            label_weight = "500"
+            label_color = "#2B2942"
+            sel_attr = "0"
 
         rows_html.append(
             f"""
             <div
                 class="quiz-opt-row"
+                data-selected="{sel_attr}"
+                data-q-idx="{int(q_index)}"
                 data-opt-idx="{int(idx)}"
-                data-selected="{'1' if is_sel else '0'}"
+                data-nonce="{_html.escape(str(nonce))}"
                 style="
                     display:flex;align-items:flex-start;gap:12px;
-                    padding:12px 8px;width:100%;box-sizing:border-box;
+                    padding:12px 6px;width:100%;box-sizing:border-box;
                     cursor:pointer;border-radius:10px;{border_css}
                 "
             >
-                <div class="quiz-opt-circle" style="
-                    width:22px;height:22px;border-radius:50%;
-                    background:{circle_bg};border:{circle_border};
-                    display:flex;align-items:center;justify-content:center;
-                    flex-shrink:0;margin-top:1px;
-                ">
-                    <i class="fa-solid fa-check quiz-opt-check" style="display:{checked_display};font-size:10px;color:#FFFFFF;"></i>
-                </div>
+                {circle_html}
                 <div class="quiz-opt-text" style="
                     font-size:14px;font-weight:{label_weight};color:{label_color};
                     line-height:1.4;word-break:break-word;overflow-wrap:anywhere;flex:1;
@@ -876,9 +894,11 @@ def render_question_option_card(
             """
         )
 
+    card_dom_id = f"qcard_{_html.escape(str(nonce))}_{int(q_index)}"
+
     html_block = f"""
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <div id="qcard_{_html.escape(str(nonce))}_{int(q_index)}" style="
+    <div id="{card_dom_id}" style="
         background:#FFFFFF;
         border:1px solid #E6E4F2;
         border-radius:20px;
@@ -887,7 +907,7 @@ def render_question_option_card(
         font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
         width:100%;
         box-sizing:border-box;
-        margin-bottom:6px;
+        margin-bottom:10px;
     ">
         <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.3;">Question {int(q_number)} of {int(total_questions)}</div>
         <div style="font-size:12.5px;color:#8E8CA6;margin-top:2px;margin-bottom:12px;">Choose one answer</div>
@@ -898,7 +918,7 @@ def render_question_option_card(
     </div>
     <script>
     (function() {{
-        const root = document.getElementById("qcard_{_html.escape(str(nonce))}_{int(q_index)}");
+        const root = document.getElementById("{card_dom_id}");
         if (!root) return;
         const rows = Array.from(root.querySelectorAll(".quiz-opt-row"));
 
@@ -934,6 +954,17 @@ def render_question_option_card(
             }});
             row.addEventListener("click", () => {{
                 paintSelection(row);
+                try {{
+                    const qIdx = row.getAttribute("data-q-idx");
+                    const oIdx = row.getAttribute("data-opt-idx");
+                    const nVal = row.getAttribute("data-nonce");
+                    const parentWin = window.parent;
+                    const url = new URL(parentWin.location.href);
+                    url.searchParams.set("ans_q", qIdx);
+                    url.searchParams.set("ans_o", oIdx);
+                    url.searchParams.set("ans_n", nVal);
+                    parentWin.history.replaceState({{}}, "", url.toString());
+                }} catch (_) {{}}
             }});
         }});
     }})();
@@ -1305,4 +1336,105 @@ def render_performance_area_card(
                 <linearGradient id="clarvoStrokeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                     <stop offset="0%" stop-color="#1E1B3A" />
                     <stop offset="52%" stop-color="#5445D6" />
-                    <stop offset="100%" stop-color="#2EC4B6
+                    <stop offset="100%" stop-color="#2EC4B6" />
+                </linearGradient>
+                <linearGradient id="clarvoAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#6C63FF" stop-opacity="0.22" />
+                    <stop offset="65%" stop-color="#A5E8E0" stop-opacity="0.14" />
+                    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0" />
+                </linearGradient>
+            </defs>
+            {''.join(grid_svg)}
+            <path d="{area_d}" fill="url(#clarvoAreaGrad)" />
+            <path d="{line_d}" fill="none" stroke="url(#clarvoStrokeGrad)" stroke-width="2.6" stroke-linecap="round" />
+            {''.join(x_labels_svg)}
+        </svg>
+    </div>
+    """
+
+    components.html(_compact_html(html_block), height=305)
+
+
+def render_dashboard_header(
+    breadcrumb: str,
+    title: str,
+    subtitle: str,
+    display_name: str,
+    role_label: str,
+    avatar_url: str = "",
+    badge_count: int = 0,
+) -> None:
+    avatar_src = build_avatar_data_uri(display_name, avatar_url)
+    notif_text = f"{badge_count} alerts" if badge_count else "Up to date"
+    st.markdown(
+        _compact_html(
+            f"""
+            <div class="clarvo-header-banner">
+                <div class="clarvo-breadcrumb">{breadcrumb}</div>
+                <div class="clarvo-header-top">
+                    <div>
+                        <h1 style="margin:0 0 0.25rem 0;color:#121127;font-size:1.55rem;">{title}</h1>
+                        <p style="margin:0;color:#6E6C88;font-size:0.9rem;">{subtitle}</p>
+                    </div>
+                    <div class="clarvo-user-pill">
+                        <img class="clarvo-avatar-img" src="{avatar_src}" alt="Profile avatar" />
+                        <div>
+                            <div style="font-size:0.84rem;font-weight:700;color:#121127;line-height:1.15;">{display_name}</div>
+                            <div style="font-size:0.71rem;color:#8E8CA6;">{role_label} &bull; <i class="fa-regular fa-bell"></i> {notif_text}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def render_metric_card(label: str, value: str, subtext: str = "") -> None:
+    sub_html = f"<div class='clarvo-metric-sub'>{subtext}</div>" if subtext else ""
+    st.markdown(
+        _compact_html(
+            f"""
+            <div class="clarvo-card">
+                <div class="clarvo-metric-label">{label}</div>
+                <div class="clarvo-metric-val">{value}</div>
+                {sub_html}
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def difficulty_badge(difficulty: str) -> str:
+    cls = {"Easy": "diff-easy", "Medium": "diff-medium", "Hard": "diff-hard"}.get(difficulty, "diff-medium")
+    return f"<span class='diff-badge {cls}'>{difficulty}</span>"
+
+
+def render_live_timer(remaining_seconds: int, total_seconds: int) -> None:
+    components.html(
+        f"""<div id="clarvo-timer" style="font-family:Inter,system-ui,-apple-system,sans-serif;background:#FFFFFF;border:1px solid #E6E4F2;border-radius:20px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;color:#121127;box-shadow:0 8px 24px rgba(18,17,39,0.04);"><div><div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#8E8CA6;font-weight:700;">Countdown Timer</div><div id="clock" style="font-size:24px;font-weight:800;color:#5445D6;">--:--</div></div><div id="warn" style="font-size:13px;font-weight:500;color:#4B4963;">Quiz auto-submits when time reaches 00:00</div></div><script>let rem={max(0,int(remaining_seconds))};const total={max(1,int(total_seconds))};const clockEl=document.getElementById("clock");const warnEl=document.getElementById("warn");const boxEl=document.getElementById("clarvo-timer");function fmt(s){{const m=Math.floor(s/60);const sec=s%60;return String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");}}function tick(){{clockEl.textContent=fmt(rem);if(rem<=30&&rem>0){{clockEl.style.color="#DC2626";boxEl.style.borderColor="#FCA5A5";warnEl.style.color="#DC2626";warnEl.textContent="Warning: Under 30 seconds remaining!";}}else if(rem<=Math.floor(total*0.25)&&rem>0){{clockEl.style.color="#D97706";warnEl.style.color="#B45309";warnEl.textContent="Time is running low!";}}if(rem<=0){{clockEl.textContent="00:00";warnEl.textContent="Time expired — auto-submitting...";const btns=window.parent.document.querySelectorAll("button");for(const b of btns){{if(b.innerText&&b.innerText.includes("Submit Quiz")){{b.click();break;}}}}return;}}rem-=1;setTimeout(tick,1000);}}tick();</script>""",
+        height=88,
+    )
+
+
+def build_share_url(slug: str) -> str:
+    base = st.session_state.get("public_base_url") or ""
+    if base:
+        return f"{base.rstrip('/')}/?quiz={slug}"
+    return f"?quiz={slug}"
+
+
+def render_footer(platform_name: str = "Ai Quiz") -> None:
+    clean_name = platform_name if platform_name and "coralquiz" not in platform_name.lower() else "Ai Quiz"
+    st.markdown(
+        _compact_html(
+            f"""
+            <div class="clarvo-footer">
+                <strong>{clean_name}</strong> &bull; AI Quiz Management System &bull; Ai Quiz Light Workspace
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )

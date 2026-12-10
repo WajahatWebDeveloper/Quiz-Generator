@@ -338,23 +338,31 @@ def render_active_quiz_runner() -> None:
             selected_value=current_sel,
         )
 
-        sel_col, clear_col = st.columns([5, 1])
-        with sel_col:
-            picked_opt = st.selectbox(
-                f"Answer for Question {idx + 1}",
-                options=[""] + q_options,
-                index=([""] + q_options).index(current_sel) if current_sel in q_options else 0,
-                format_func=lambda x: "Choose your answer..." if x == "" else x,
-                key=f"ans_pick_{nonce}_{idx}",
-                label_visibility="collapsed",
-            )
-            answers[idx] = picked_opt if picked_opt else None
-        with clear_col:
-            if current_sel is not None and st.button("Clear", key=f"clr_{nonce}_{idx}", type="secondary", use_container_width=True):
-                answers[idx] = None
-                st.rerun()
+        # Clean interactive choice buttons inside a compact row (no dropdown, no duplicate radio box)
+        opt_cols = st.columns(len(q_options) + (1 if current_sel is not None else 0))
+        for o_idx, opt_str in enumerate(q_options):
+            is_picked = current_sel == opt_str
+            short_lbl = f"Option {chr(65 + o_idx)}" + (" ✓" if is_picked else "")
+            with opt_cols[o_idx]:
+                if st.button(
+                    short_lbl,
+                    key=f"qopt_{nonce}_{idx}_{o_idx}",
+                    type="primary" if is_picked else "secondary",
+                    use_container_width=True,
+                    help=opt_str,
+                ):
+                    answers[idx] = opt_str
+                    st.rerun()
 
-    st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
+        if current_sel is not None:
+            with opt_cols[-1]:
+                if st.button("Reset", key=f"qclr_{nonce}_{idx}", type="secondary", use_container_width=True):
+                    answers[idx] = None
+                    st.rerun()
+
+        st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
+
+    st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
     c_sub, c_exit = st.columns([2, 1])
     with c_sub:
         submitted = st.button("Submit Quiz", type="primary", use_container_width=True)

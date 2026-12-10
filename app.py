@@ -327,20 +327,18 @@ def render_active_quiz_runner() -> None:
     for idx, q in enumerate(questions):
         radio_key = f"ans_{nonce}_{idx}"
         current_sel = st.session_state.get(radio_key)
-        q_options = list(q.get("options") or [])
 
-        if hasattr(ui, "render_question_option_card"):
-            ui.render_question_option_card(
-                q_number=idx + 1,
-                total_questions=len(questions),
-                question_text=q.get("question", ""),
-                options=q_options,
-                selected_value=current_sel,
-            )
+        ui.render_question_option_card(
+            q_number=idx + 1,
+            total_questions=len(questions),
+            question_text=q["question"],
+            options=q["options"],
+            selected_value=current_sel,
+        )
 
         answers[idx] = st.radio(
             f"Select answer for Question {idx + 1}",
-            options=q_options,
+            options=q["options"],
             index=None,
             key=radio_key,
             label_visibility="collapsed",

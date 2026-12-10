@@ -310,69 +310,6 @@ def inject_clarvo_light_theme() -> None:
     [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] a {
         color: #121127 !important;
     }
-
-    /* Unified Question Header + Radio Options */
-    .quiz-q-header-box {
-        background: #FFFFFF;
-        border: 1px solid #E6E4F2;
-        border-bottom: none;
-        border-radius: 20px 20px 0 0;
-        padding: 20px 24px 12px 24px;
-        box-shadow: 0 8px 24px rgba(18, 17, 39, 0.03);
-        margin-top: 12px;
-    }
-    .quiz-q-counter {
-        font-size: 16px;
-        font-weight: 700;
-        color: #121127 !important;
-        line-height: 1.3;
-    }
-    .quiz-q-sub {
-        font-size: 12.5px;
-        color: #8E8CA6 !important;
-        margin-top: 2px;
-        margin-bottom: 12px;
-    }
-    .quiz-q-prompt {
-        font-size: 15px;
-        font-weight: 600;
-        color: #121127 !important;
-        padding-bottom: 12px;
-        border-bottom: 1px solid #F1EFF9;
-        line-height: 1.45;
-    }
-    [data-testid="stRadio"] > div[role="radiogroup"] {
-        background: #FFFFFF !important;
-        border: 1px solid #E6E4F2 !important;
-        border-top: none !important;
-        border-radius: 0 0 20px 20px !important;
-        padding: 8px 20px 18px 20px !important;
-        box-shadow: 0 8px 24px rgba(18, 17, 39, 0.04) !important;
-        gap: 8px !important;
-        width: 100% !important;
-        margin-bottom: 14px !important;
-    }
-    [data-testid="stRadio"] > div[role="radiogroup"] > label {
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 11px 15px !important;
-        border-radius: 12px !important;
-        border: 1px solid #ECEAF6 !important;
-        background-color: #FAF9FE !important;
-        transition: background-color 0.14s ease, border-color 0.14s ease !important;
-        cursor: pointer !important;
-    }
-    [data-testid="stRadio"] > div[role="radiogroup"] > label:hover {
-        background-color: #F3F0FC !important;
-        border-color: #C7C2F2 !important;
-    }
-    [data-testid="stRadio"] > div[role="radiogroup"] > label p {
-        font-size: 14px !important;
-        font-weight: 500 !important;
-        color: #1E1C36 !important;
-        line-height: 1.4 !important;
-    }
-
     hr {
         border: none !important;
         border-top: 1px solid #ECEAF6 !important;
@@ -494,8 +431,6 @@ def inject_clarvo_light_theme() -> None:
         border: 3px solid #10B981;
         margin-top: 12px;
     }
-
-    /* Main Workspace Buttons */
     [data-testid="stMain"] button[kind="primary"],
     [data-testid="stMain"] .stButton > button[kind="primary"],
     [data-testid="stMain"] .stFormSubmitButton > button[kind="primary"],
@@ -517,7 +452,6 @@ def inject_clarvo_light_theme() -> None:
         background: #5445D6 !important;
         border-color: #5445D6 !important;
         color: #FFFFFF !important;
-        transform: translateY(-1px);
     }
     [data-testid="stMain"] button[kind="primary"] p,
     [data-testid="stMain"] button[kind="primary"] span,
@@ -553,13 +487,6 @@ def inject_clarvo_light_theme() -> None:
         border-color: #5445D6 !important;
         color: #5445D6 !important;
     }
-    [data-testid="stMain"] button:not([kind="primary"]):hover p,
-    [data-testid="stMain"] button:not([kind="primary"]):hover span,
-    [data-testid="stMain"] button:not([kind="primary"]):hover div {
-        color: #5445D6 !important;
-        -webkit-text-fill-color: #5445D6 !important;
-    }
-
     [data-testid="stSidebar"] .clarvo-goal-card, [data-testid="stSidebar"] .clarvo-goal-card div, [data-testid="stSidebar"] .clarvo-goal-card span, [data-testid="stSidebar"] .clarvo-goal-card i {
         color: #FFFFFF !important;
         -webkit-text-fill-color: #FFFFFF !important;
@@ -896,32 +823,14 @@ def render_clarvo_goal_card(
     )
 
 
-def render_question_header_card(
-    q_number: int,
-    total_questions: int,
-    question_text: str,
-) -> None:
-    safe_q_text = _html.escape(str(question_text or ""))
-    st.markdown(
-        _compact_html(
-            f"""
-            <div class="quiz-q-header-box">
-                <div class="quiz-q-counter">Question {int(q_number)} of {int(total_questions)}</div>
-                <div class="quiz-q-sub">Choose one answer</div>
-                <div class="quiz-q-prompt">{safe_q_text}</div>
-            </div>
-            """
-        ),
-        unsafe_allow_html=True,
-    )
-
-
 def render_question_option_card(
     q_number: int,
     total_questions: int,
     question_text: str,
     options: list[str],
     selected_value: str | None = None,
+    q_index: int = 0,
+    nonce: str = "run",
 ) -> None:
     safe_opts = [str(o) for o in (options or [])]
     safe_q_text = _html.escape(str(question_text or ""))
@@ -959,10 +868,17 @@ def render_question_option_card(
 
         rows_html.append(
             f"""
-            <div style="
-                display:flex;align-items:flex-start;gap:12px;
-                padding:11px 4px;width:100%;box-sizing:border-box;{border_css}
-            ">
+            <div
+                class="quiz-opt-row"
+                data-q-idx="{int(q_index)}"
+                data-opt-idx="{int(idx)}"
+                data-nonce="{_html.escape(str(nonce))}"
+                style="
+                    display:flex;align-items:flex-start;gap:12px;
+                    padding:12px 6px;width:100%;box-sizing:border-box;
+                    cursor:pointer;border-radius:10px;{border_css}
+                "
+            >
                 {circle_html}
                 <div style="
                     font-size:14px;font-weight:{label_weight};color:{label_color};
@@ -974,7 +890,7 @@ def render_question_option_card(
 
     html_block = f"""
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <div style="
+    <div id="qcard_{int(q_index)}" style="
         background:#FFFFFF;
         border:1px solid #E6E4F2;
         border-radius:20px;
@@ -983,7 +899,7 @@ def render_question_option_card(
         font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
         width:100%;
         box-sizing:border-box;
-        margin-bottom:8px;
+        margin-bottom:10px;
     ">
         <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.3;">Question {int(q_number)} of {int(total_questions)}</div>
         <div style="font-size:12.5px;color:#8E8CA6;margin-top:2px;margin-bottom:12px;">Choose one answer</div>
@@ -992,6 +908,28 @@ def render_question_option_card(
         </div>
         {''.join(rows_html)}
     </div>
+    <script>
+    (function() {{
+        const root = document.getElementById("qcard_{int(q_index)}");
+        if (!root) return;
+        root.querySelectorAll(".quiz-opt-row").forEach(row => {{
+            row.addEventListener("mouseenter", () => {{ row.style.background = "#FAF9FE"; }});
+            row.addEventListener("mouseleave", () => {{ row.style.background = "transparent"; }});
+            row.addEventListener("click", () => {{
+                const qIdx = row.getAttribute("data-q-idx");
+                const oIdx = row.getAttribute("data-opt-idx");
+                const nVal = row.getAttribute("data-nonce");
+                const parentWin = window.parent;
+                const url = new URL(parentWin.location.href);
+                url.searchParams.set("ans_q", qIdx);
+                url.searchParams.set("ans_o", oIdx);
+                url.searchParams.set("ans_n", nVal);
+                parentWin.history.replaceState({{}}, "", url.toString());
+                parentWin.location.search = url.search;
+            }});
+        }});
+    }})();
+    </script>
     """
 
     row_h = 56 * len(safe_opts) + 155 + (max(0, len(safe_q_text) - 65) // 60) * 24

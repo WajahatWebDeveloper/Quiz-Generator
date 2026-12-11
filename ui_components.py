@@ -1362,10 +1362,25 @@ def render_live_timer(remaining_seconds: int, total_seconds: int) -> None:
 
 
 def build_share_url(slug: str) -> str:
-    base = st.session_state.get("public_base_url") or ""
-    if base:
-        return f"{base.rstrip('/')}/?quiz={slug}"
-    return f"?quiz={slug}"
+    clean_slug = str(slug or "").strip()
+    base = str(st.session_state.get("public_base_url") or "").strip()
+    if not base:
+        try:
+            ctx = getattr(st, "context", None)
+            headers = getattr(ctx, "headers", None) or {}
+            host = headers.get("Host") or headers.get("host") or ""
+            proto = headers.get("X-Forwarded-Proto") or headers.get("x-forwarded-proto") or (
+                "http" if ("localhost" in host or "127.0.0.1" in host) else "https"
+            )
+            if host:
+                base = f"{proto}://{host}"
+        except Exception:
+            base = ""
+    if not base:
+        base = "https://quiz-generator-swa.streamlit.app"
+    if not base.startswith(("http://", "https://")):
+        base = f"https://{base}"
+    return f"{base.rstrip('/')}/?quiz={clean_slug}"
 
 
 def render_footer(platform_name: str = "Ai Quiz") -> None:

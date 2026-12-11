@@ -112,6 +112,29 @@ def inject_clarvo_light_theme() -> None:
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
         color: #8E8CA6 !important;
     }
+    [data-testid="stRadio"] > div[role="radiogroup"] {
+        gap: 6px !important;
+        width: 100% !important;
+    }
+    [data-testid="stRadio"] > div[role="radiogroup"] > label {
+        background-color: #FFFFFF !important;
+        border: 1px solid #ECEAF6 !important;
+        border-radius: 12px !important;
+        padding: 10px 14px !important;
+        margin: 0 !important;
+        width: 100% !important;
+        cursor: pointer !important;
+        transition: background-color 0.14s ease, border-color 0.14s ease !important;
+    }
+    [data-testid="stRadio"] > div[role="radiogroup"] > label:hover {
+        background-color: #FAF9FE !important;
+        border-color: #D2CCF5 !important;
+    }
+    [data-testid="stRadio"] > div[role="radiogroup"] > label p {
+        font-size: 14px !important;
+        font-weight: 500 !important;
+        color: #121127 !important;
+    }
     [data-testid="stToast"],
     [data-testid="stToast"] > div,
     div[data-baseweb="toast"] {
@@ -854,148 +877,36 @@ def render_question_option_card(
     selected_value: str | None = None,
     q_index: int = 0,
     nonce: str = "run",
-) -> None:
+) -> str | None:
     safe_opts = [str(o) for o in (options or [])]
     safe_q_text = _html.escape(str(question_text or ""))
-    sel_str = str(selected_value) if selected_value is not None else None
-    rows_html = []
+    radio_key = f"q_radio_{nonce}_{q_index}"
 
-    for idx, opt in enumerate(safe_opts):
-        is_sel = sel_str is not None and opt == sel_str
-        safe_opt = _html.escape(opt)
-        border_css = "border-bottom:1px solid #F1EFF9;" if idx < len(safe_opts) - 1 else ""
+    default_idx = None
+    if selected_value is not None and str(selected_value) in safe_opts:
+        default_idx = safe_opts.index(str(selected_value))
 
-        if is_sel:
-            circle_html = """
-            <div class="quiz-opt-circle" style="
-                width:22px;height:22px;border-radius:50%;
-                background:#141229;border:2px solid #141229;
-                display:flex;align-items:center;justify-content:center;
-                flex-shrink:0;margin-top:1px;
-            ">
-                <i class="fa-solid fa-check quiz-opt-check" style="font-size:10px;color:#FFFFFF;display:flex;"></i>
-            </div>
-            """
-            label_weight = "700"
-            label_color = "#121127"
-            sel_attr = "1"
-        else:
-            circle_html = """
-            <div class="quiz-opt-circle" style="
-                width:22px;height:22px;border-radius:50%;
-                background:#FFFFFF;border:1.8px solid #D4D2E3;
-                display:flex;align-items:center;justify-content:center;
-                flex-shrink:0;margin-top:1px;
-            ">
-                <i class="fa-solid fa-check quiz-opt-check" style="font-size:10px;color:#FFFFFF;display:none;"></i>
-            </div>
-            """
-            label_weight = "500"
-            label_color = "#2B2942"
-            sel_attr = "0"
-
-        rows_html.append(
-            f"""
-            <div
-                class="quiz-opt-row"
-                data-selected="{sel_attr}"
-                data-q-idx="{int(q_index)}"
-                data-opt-idx="{int(idx)}"
-                data-nonce="{_html.escape(str(nonce))}"
-                style="
-                    display:flex;align-items:flex-start;gap:12px;
-                    padding:12px 6px;width:100%;box-sizing:border-box;
-                    cursor:pointer;border-radius:10px;{border_css}
-                "
-            >
-                {circle_html}
-                <div class="quiz-opt-text" style="
-                    font-size:14px;font-weight:{label_weight};color:{label_color};
-                    line-height:1.4;word-break:break-word;overflow-wrap:anywhere;flex:1;
-                ">{safe_opt}</div>
-            </div>
-            """
+    with st.container(border=True):
+        st.markdown(
+            _compact_html(
+                f"""
+                <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.3;">Question {int(q_number)} of {int(total_questions)}</div>
+                <div style="font-size:12.5px;color:#8E8CA6;margin-top:2px;margin-bottom:10px;">Choose one answer</div>
+                <div style="font-size:14.5px;font-weight:600;color:#121127;padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid #F1EFF9;line-height:1.45;">
+                    {safe_q_text}
+                </div>
+                """
+            ),
+            unsafe_allow_html=True,
         )
-
-    card_dom_id = f"qcard_{_html.escape(str(nonce))}_{int(q_index)}"
-
-    html_block = f"""
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <div id="{card_dom_id}" style="
-        background:#FFFFFF;
-        border:1px solid #E6E4F2;
-        border-radius:20px;
-        padding:20px 24px 16px 24px;
-        box-shadow:0 8px 24px rgba(18,17,39,0.04);
-        font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-        width:100%;
-        box-sizing:border-box;
-        margin-bottom:10px;
-    ">
-        <div style="font-size:16px;font-weight:700;color:#121127;line-height:1.3;">Question {int(q_number)} of {int(total_questions)}</div>
-        <div style="font-size:12.5px;color:#8E8CA6;margin-top:2px;margin-bottom:12px;">Choose one answer</div>
-        <div style="font-size:14.5px;font-weight:600;color:#121127;padding-bottom:10px;border-bottom:1px solid #F1EFF9;line-height:1.45;">
-            {safe_q_text}
-        </div>
-        {''.join(rows_html)}
-    </div>
-    <script>
-    (function() {{
-        const root = document.getElementById("{card_dom_id}");
-        if (!root) return;
-        const rows = Array.from(root.querySelectorAll(".quiz-opt-row"));
-
-        function paintSelection(activeRow) {{
-            rows.forEach(r => {{
-                const isAct = r === activeRow;
-                const circ = r.querySelector(".quiz-opt-circle");
-                const chk = r.querySelector(".quiz-opt-check");
-                const txt = r.querySelector(".quiz-opt-text");
-                r.setAttribute("data-selected", isAct ? "1" : "0");
-                if (circ) {{
-                    circ.style.background = isAct ? "#141229" : "#FFFFFF";
-                    circ.style.border = isAct ? "2px solid #141229" : "1.8px solid #D4D2E3";
-                }}
-                if (chk) {{
-                    chk.style.display = isAct ? "flex" : "none";
-                }}
-                if (txt) {{
-                    txt.style.fontWeight = isAct ? "700" : "500";
-                    txt.style.color = isAct ? "#121127" : "#2B2942";
-                }}
-            }});
-        }}
-
-        rows.forEach(row => {{
-            row.addEventListener("mouseenter", () => {{
-                if (row.getAttribute("data-selected") !== "1") {{
-                    row.style.background = "#FAF9FE";
-                }}
-            }});
-            row.addEventListener("mouseleave", () => {{
-                row.style.background = "transparent";
-            }});
-            row.addEventListener("click", () => {{
-                paintSelection(row);
-                try {{
-                    const qIdx = row.getAttribute("data-q-idx");
-                    const oIdx = row.getAttribute("data-opt-idx");
-                    const nVal = row.getAttribute("data-nonce");
-                    const parentWin = window.parent;
-                    const url = new URL(parentWin.location.href);
-                    url.searchParams.set("ans_q", qIdx);
-                    url.searchParams.set("ans_o", oIdx);
-                    url.searchParams.set("ans_n", nVal);
-                    parentWin.history.replaceState({{}}, "", url.toString());
-                }} catch (_) {{}}
-            }});
-        }});
-    }})();
-    </script>
-    """
-
-    row_h = 56 * len(safe_opts) + 155 + (max(0, len(safe_q_text) - 65) // 60) * 24
-    components.html(_compact_html(html_block), height=max(295, row_h))
+        chosen = st.radio(
+            f"Options for Question {int(q_number)}",
+            options=safe_opts,
+            index=default_idx,
+            key=radio_key,
+            label_visibility="collapsed",
+        )
+    return str(chosen) if chosen is not None else None
 
 
 def render_activity_feed_card(

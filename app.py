@@ -326,26 +326,9 @@ def render_active_quiz_runner() -> None:
     st.session_state.setdefault(answers_map_key, {})
     answers: dict[int, Optional[str]] = st.session_state[answers_map_key]
 
-    q_param = st.query_params.get("ans_q")
-    o_param = st.query_params.get("ans_o")
-    n_param = st.query_params.get("ans_n")
-    if q_param is not None and o_param is not None and n_param == nonce:
-        try:
-            q_i = int(q_param)
-            o_i = int(o_param)
-            if 0 <= q_i < len(questions):
-                opts_list = [str(o) for o in (questions[q_i].get("options") or [])]
-                if 0 <= o_i < len(opts_list):
-                    answers[q_i] = opts_list[o_i]
-        except ValueError:
-            pass
-        st.query_params.pop("ans_q", None)
-        st.query_params.pop("ans_o", None)
-        st.query_params.pop("ans_n", None)
-
     for idx, q in enumerate(questions):
         q_options = [str(o) for o in (q.get("options") or [])]
-        ui.render_question_option_card(
+        picked_opt = ui.render_question_option_card(
             q_number=idx + 1,
             total_questions=len(questions),
             question_text=q.get("question", ""),
@@ -354,6 +337,7 @@ def render_active_quiz_runner() -> None:
             q_index=idx,
             nonce=nonce,
         )
+        answers[idx] = picked_opt
 
     st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
     c_sub, c_exit = st.columns([2, 1])
